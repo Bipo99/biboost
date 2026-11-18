@@ -299,3 +299,20 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; user-select:
   .foot-cols { grid-template-columns: 1fr 1fr; }
   .mesh-node h3 { font-size: 23px; }
 }
+
+/* ── Leggibilità sopra il neon ─────────────────────────────────────── */
+.home { --ice-dim: #f3e4f8; --ice-mute: #d9c1e4; font-weight: 400; }
+.home .ch--left::before { background: linear-gradient(to right, rgba(12, 3, 28, 0.92) 0%, rgba(12, 3, 28, 0.82) 38%, rgba(12, 3, 28, 0.45) 56%, transparent 72%); }
+.home .ch--right::before { background: linear-gradient(to left, rgba(12, 3, 28, 0.92) 0%, rgba(12, 3, 28, 0.82) 38%, rgba(12, 3, 28, 0.45) 56%, transparent 72%); }
+.home .ch--hero::before { background: radial-gradient(70% 80% at 22% 62%, rgba(12, 3, 28, 0.86) 0%, rgba(12, 3, 28, 0.6) 48%, transparent 78%); }
+.home .ch--center::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(70% 60% at 50% 40%, rgba(12, 3, 28, 0.7), transparent 80%); }
+.home .ch-in p, .home .ch-in li, .home .ch-in h3, .home .ch-in span, .home .ch-in dt, .home .ch-in dd { text-shadow: 0 1px 2px rgba(12, 3, 28, 0.9), 0 0 14px rgba(12, 3, 28, 0.85); }
+.home .lead, .home .lead-sm, .home .mesh-node p, .home .cycle p, .home .flow li > span { color: #f3e4f8; font-weight: 400; }
+.home .cycle h3, .home .mesh-node h3 { color: #ffffff; }
+.home .flow-rate, .home .plan-target { color: #7ff7ff; font-weight: 500; }
+.home .hud-chapter, .home .hud-hint, .home .hero-meta { text-shadow: 0 1px 8px rgba(12, 3, 28, 0.95); color: #e9d6f1; }
+.home .hud-nav { background: rgba(12, 3, 28, 0.6); }
+@media (max-width: 640px) {
+  .home .ch--left::before, .home .ch--right::before { background: linear-gradient(to top, rgba(12, 3, 28, 0.94) 0%, rgba(12, 3, 28, 0.85) 70%, rgba(12, 3, 28, 0.4) 92%, transparent); }
+  .home .ch--hero::before { background: linear-gradient(to top, rgba(12, 3, 28, 0.92) 0%, rgba(12, 3, 28, 0.7) 55%, transparent 80%); }
+}

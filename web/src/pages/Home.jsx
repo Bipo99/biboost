@@ -88,7 +88,8 @@ function hintFor(h, chapter) {
   if (h.kind === 'sun') return 'Il sole · la direzione è una sola: crescere';
   if (h.kind === 'pedestal') return ['Starter · €99 al mese', 'Professional · €199 al mese', 'All-in-One · €599 al mese'][h.index];
   if (h.kind === 'card') return 'Clicca per mettere mi piace';
-  if (h.kind === 'module') return ['Sito e blog', 'Social', 'Contenuti AI', 'Pubblicità e analytics'][h.index] + ' · un solo ecosistema';
+  if (h.kind === 'module') return ['Passaparola · condivisioni tracciate', 'Sito e blog · i tuoi post', 'Contenuti AI · conversazioni', 'Community · like e fedeltà'][h.index];
+  if (h.kind === 'social') return ['Un like', 'Un commento', 'Un hashtag', 'Una condivisione', 'Un post'][h.index] + ' · ogni interazione può portare un cliente';
   const name = AMB_NAMES[h.index % AMB_NAMES.length];
   return h.active ? `Ambassador · ${name} · attiva il passaparola` : `Cliente fedele · ${name} · da attivare`;
 }

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createNotifications } from './notifications.js';
+import { heartShape, roundRectShape, bubbleShape, heartGeo, bubbleGeo, postGeo, hashtagGeo, shareGeo, outlineTube, badgeTexture } from './socialShapes.js';
 
 const C = {
   night: new THREE.Color('#0c031c'),
@@ -197,7 +198,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
         vec3 lc = mix(uMag, uCyan, clamp(nearM + abs(vH) * 0.9, 0.0, 1.0));
         vec3 col = uNight * 0.85;
         col += uOrange * 0.16 * exp(-abs(vW.x - uCam.x) * 0.07) * smoothstep(8.0, 180.0, dist);
-        col += lc * (line * 1.15 + soft) * fade;
+        col += lc * (line * 0.95 + soft * 0.75) * fade;
         col = mix(col, uHaze * 0.7, smoothstep(90.0, 270.0, dist));
         gl_FragColor = vec4(col, 1.0);${OUT}
       }`,
@@ -287,11 +288,15 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   const coreLight = new THREE.PointLight(C.magenta, 10, 14, 2);
   orbit.add(coreLight);
 
-  const MOD_GEOS = [new THREE.TorusKnotGeometry(0.3, 0.1, 128, 16), new THREE.IcosahedronGeometry(0.46, 0), new THREE.TorusGeometry(0.34, 0.14, 32, 64), new THREE.OctahedronGeometry(0.5, 0)];
+  // Forme social: condividi (passaparola), post (sito e blog), fumetto (contenuti), cuore (community)
+  const SG = { heart: heartGeo(), bubble: bubbleGeo(), post: postGeo(), hash: hashtagGeo(), share: shareGeo() };
+  const MOD_GEOS = [SG.share, SG.post, SG.bubble, SG.heart];
   const MOD_TINT = ['#ffb3e6', '#a8f6ff', '#ffe9a8', '#d2bcff'];
   const modData = MOD_GEOS.map((g, i) => {
     const mat = chrome(MOD_TINT[i], 0.06);
     const mesh = new THREE.Mesh(g, mat);
+    mesh.geometry.computeBoundingSphere();
+    mesh.userData.base = 0.52 / mesh.geometry.boundingSphere.radius;
     spinG.add(mesh);
     const a = (i / 4) * TAU + 0.4;
     return { mesh, mat, a, scatter: new THREE.Vector3(Math.cos(a) * 6.5, (i % 2 ? 1.6 : -1.2), Math.sin(a) * 5), pos: new THREE.Vector3(), push: new THREE.Vector3(), hover: 0 };
@@ -385,7 +390,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
 
   // ── Piedistalli dei piani (Starter, Professional, All-in-One) ──────────
   const pedGeo = new THREE.LatheGeometry([[0, 0], [0.95, 0], [0.95, 0.16], [0.74, 0.26], [0.64, 0.32], [0.6, 1.0], [0.72, 1.06], [0.88, 1.16], [0.88, 1.3], [0, 1.3]].map(([x, y]) => new THREE.Vector2(x, y)), 48);
-  const PED = [{ x: -4.2, g: new THREE.TetrahedronGeometry(0.5, 0), t: '#ffffff' }, { x: 0, g: new THREE.IcosahedronGeometry(0.62, 0), t: '#ffb3e6' }, { x: 4.2, g: new THREE.TorusKnotGeometry(0.42, 0.14, 160, 20), t: '#a8f6ff' }];
+  const PED = [{ x: -4.2, g: SG.heart, t: '#ffb3e6', s: 0.42 }, { x: 0, g: SG.bubble, t: '#ffffff', s: 0.5 }, { x: 4.2, g: SG.share, t: '#a8f6ff', s: 0.62 }];
   const pedObjs = PED.map((p, i) => {
     const base = new THREE.Mesh(pedGeo, marble);
     base.position.set(p.x, 0, -42);
@@ -393,6 +398,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
     const obj = new THREE.Mesh(p.g, chrome(p.t, 0.05));
     obj.position.set(p.x, 2.2, -42);
     obj.userData.index = i;
+    obj.userData.s = p.s;
     scene.add(obj);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.02, 8, 96), neon(i === 1 ? C.magenta : C.cyan, 0.9));
     ring.rotation.x = Math.PI / 2;
@@ -401,24 +407,68 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
     return { obj, ring, hover: 0 };
   });
 
-  // ── Tunnel della roadmap: anelli al neon, portali, card delle fasi ─────
+  // ── Tunnel della roadmap: cornici al neon a forma di icone social, portali-app con badge, ──
+  // oggetti cromati sulle pareti, un flusso di cuori e fumetti che viaggia verso il sole.
   const tunnel = new THREE.Group();
   scene.add(tunnel);
   const TY = 2.68;
+  const FRAME_GEOS = [
+    outlineTube(roundRectShape(6.4, 6.4, 1.6), 1, 0.034),
+    outlineTube(bubbleShape(6.8, 6.0, 1.5), 1, 0.034),
+    outlineTube(heartShape(1), 3.5, 0.034),
+    new THREE.TorusGeometry(3.3, 0.034, 6, 160),
+  ];
+  const FRAME_COL = [C.magenta, C.cyan, C.pink, new THREE.Color('#a77bff')];
   const tRings = [];
   for (let z = -58; z >= -114; z -= 3.5) {
-    const i = tRings.length;
-    const m = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.03, 8, 120), neon(i % 2 ? C.cyan : C.magenta, 0));
+    if (PHASE_Z.some((pz) => Math.abs(z - pz) < 1.6)) continue;
+    const type = tRings.length % 4;
+    const m = new THREE.Mesh(FRAME_GEOS[type], neon(FRAME_COL[(tRings.length + type) % 4], 0));
     m.position.set(0, TY, z);
+    m.userData = { type, base: (rand() - 0.5) * 0.3 };
     tunnel.add(m);
     tRings.push(m);
   }
+  const portalOuter = outlineTube(roundRectShape(7.6, 7.6, 1.9), 1, 0.075);
+  const portalInner = outlineTube(roundRectShape(7.6, 7.6, 1.9), 0.93, 0.025);
   const portals = PHASE_Z.map((z, i) => {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(3.85, 0.07, 10, 160), neon(i === 0 ? C.yellow : C.pink, 0));
-    m.position.set(0, TY, z);
-    tunnel.add(m);
-    return m;
+    const g = new THREE.Group();
+    g.position.set(0, TY, z);
+    const outer = new THREE.Mesh(portalOuter, neon(i === 0 ? C.yellow : C.pink, 0));
+    const inner = new THREE.Mesh(portalInner, neon(C.cyan, 0));
+    const badgeTex = badgeTexture(i + 1);
+    const badge = new THREE.Mesh(new THREE.CircleGeometry(0.58, 48), new THREE.MeshBasicMaterial({ map: badgeTex, transparent: true, opacity: 0, toneMapped: false, depthWrite: false }));
+    badge.position.set(3.24, 3.24, 0.08);
+    badge.renderOrder = 7;
+    g.add(outer, inner, badge);
+    tunnel.add(g);
+    return { g, outer, inner, badge, badgeTex, pop: 0, seen: false };
   });
+  // Oggetti social cromati lungo le pareti
+  const SOC_TYPES = ['heart', 'bubble', 'hash', 'share', 'post'];
+  const SOC_TINT = ['#ffb3e6', '#a8f6ff', '#d2bcff', '#ffe9a8', '#ffffff'];
+  const socMats = SOC_TINT.map((t) => chrome(t, 0.06));
+  const socObjs = [];
+  for (let k = 0; socObjs.length < (coarse ? 18 : 30) && k < 400; k++) {
+    const z = -60 - rand() * 52;
+    if (PHASE_Z.some((pz) => Math.abs(z - pz) < 2.4)) continue;
+    const type = socObjs.length % SOC_TYPES.length;
+    const m = new THREE.Mesh(SG[SOC_TYPES[type]], socMats[type]);
+    const a = rand() * TAU, r = 2.15 + rand() * 0.5;
+    m.geometry.computeBoundingSphere();
+    m.userData = { type, a, r, z, s: (0.34 + rand() * 0.2) / m.geometry.boundingSphere.radius, ph: rand() * TAU, hover: 0 };
+    m.position.set(Math.cos(a) * r, TY + Math.sin(a) * r, z);
+    tunnel.add(m);
+    socObjs.push(m);
+  }
+  // Flusso di notifiche al neon: cuori e fumetti che volano verso il sole
+  const STREAM = coarse ? 24 : 44;
+  const streamSets = [
+    new THREE.InstancedMesh(new THREE.ShapeGeometry(heartShape(0.13), 12), neon(C.magenta, 0.95), STREAM),
+    new THREE.InstancedMesh(new THREE.ShapeGeometry(bubbleShape(0.3, 0.26, 0.07), 8), neon(C.cyan, 0.95), STREAM),
+  ];
+  streamSets.forEach((im) => { im.material.side = THREE.DoubleSide; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; tunnel.add(im); });
+  const streamData = streamSets.map(() => Array.from({ length: STREAM }, () => ({ a: rand() * TAU, r: 2.1 + rand() * 0.9, ph: rand(), sp: 0.05 + rand() * 0.05, sw: rand() * TAU })));
   const phaseCards = PHASE_Z.map((z) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false }));
     m.position.set(0, TY, z + 0.02);
@@ -591,7 +641,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   }
 
   let raf = 0, last = 0, time = 0, running = true, frameMs = 16, slow = 0, lastHover = '';
-  let frameNo = 0, lastPX = 9, lastPY = 9, lastHoverInfo = null, lastCardHover = -1;
+  let frameNo = 0, lastPX = 9, lastPY = 9, lastHoverInfo = null, lastCardHover = -1, hoverSocObj = null;
 
   function frame(now) {
     if (!running) return;
@@ -662,7 +712,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
     const moved = state.pointer.x !== lastPX || state.pointer.y !== lastPY;
     if (!coarse && state.inside && !drag.on && (moved || frameNo % 8 === 0)) {
       lastPX = state.pointer.x; lastPY = state.pointer.y;
-      hover = null; cardHover = notes.hit(state.pointer, vw, vh);
+      hover = null; hoverSocObj = null; cardHover = notes.hit(state.pointer, vw, vh);
       if (cardHover >= 0) hover = { kind: 'card', index: cardHover };
       if (!hover && raycaster.intersectObject(core, false).length) hover = { kind: 'core' };
       if (!hover && wv.tiers > 0.3) { const h = raycaster.intersectObjects(pedObjs.map((p) => p.obj), false)[0]; if (h) hover = { kind: 'pedestal', index: h.object.userData.index }; }
@@ -672,6 +722,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
         for (let i = 0; i < AMB; i++) { if (ambData[i].show < 0.5) continue; const sd = screenDist(ambData[i].pos, spinG.matrixWorld); if (sd < best) { best = sd; bi = i; } }
         if (bi >= 0) hover = { kind: 'ambassador', index: bi, active: ambData[bi].active };
       }
+      if (!hover && wv.road > 0.5) { const h = raycaster.intersectObjects(socObjs, false)[0]; if (h && h.distance < 30) { hover = { kind: 'social', index: h.object.userData.type }; hoverSocObj = h.object; } }
       if (!hover && raycaster.intersectObject(sun, false).some((h) => h.point.y > 0)) hover = { kind: 'sun' };
       lastHoverInfo = hover; lastCardHover = cardHover;
     } else if (coarse || !state.inside || drag.on) { hover = null; cardHover = -1; lastHoverInfo = null; lastCardHover = -1; }
@@ -681,6 +732,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
     state.hoverAmb = hover?.kind === 'ambassador' ? hover.index : -1;
     state.hoverMod = hover?.kind === 'module' ? hover.index : -1;
     state.hoverPed = hover?.kind === 'pedestal' ? hover.index : -1;
+    state.hoverSoc = hover?.kind === 'social' ? hoverSocObj : null;
     const hk = hover ? `${hover.kind}:${hover.index ?? ''}` : '';
     if (hk !== lastHover) { lastHover = hk; onHover?.(hover); }
     sunU.uHover.value = state.hoverSun;
@@ -710,8 +762,8 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
       d.pos.add(d.push);
       d.hover = lerp(d.hover, state.hoverMod === i ? 1 : 0, 1 - Math.exp(-10 * dt));
       d.mesh.position.copy(d.pos);
-      d.mesh.rotation.set(time * 0.5 + i, time * (0.6 + d.hover * 2.5) + i, 0);
-      d.mesh.scale.setScalar(Math.max(0.0001, smooth(clamp01(wv.mods)) * (1 + d.hover * 0.35)));
+      d.mesh.rotation.set(Math.sin(time * 0.6 + i) * 0.35, time * (0.6 + d.hover * 2.5) + i, Math.sin(time * 0.4 + i) * 0.15);
+      d.mesh.scale.setScalar(Math.max(0.0001, d.mesh.userData.base * smooth(clamp01(wv.mods)) * (1 + d.hover * 0.35)));
       d.mesh.visible = wv.mods > 0.01;
       d.mat.roughness = 0.06 + wv.frac * 0.45;
       modLinkPos.set([0, core.position.y, 0, d.pos.x, d.pos.y, d.pos.z], i * 6);
@@ -794,8 +846,8 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
     pedObjs.forEach((p, i) => {
       p.hover = lerp(p.hover, state.hoverPed === i ? 1 : 0, 1 - Math.exp(-8 * dt));
       p.obj.position.y = 2.25 + Math.sin(time * 1.1 + i) * 0.1 + wv.tiers * 0.15;
-      p.obj.rotation.set(time * 0.3 + i, time * (0.5 + p.hover * 2) + i * 2, 0);
-      p.obj.scale.setScalar(1 + p.hover * 0.18);
+      p.obj.rotation.set(Math.sin(time * 0.5 + i) * 0.25, time * (0.5 + p.hover * 2) + i * 2, 0);
+      p.obj.scale.setScalar(p.obj.userData.s * (1 + p.hover * 0.18));
       p.ring.material.opacity = 0.35 + wv.tiers * 0.4 + p.hover * 0.3;
       p.ring.scale.setScalar(1 + Math.sin(time * 2 + i) * 0.04 + p.hover * 0.12);
     });
@@ -804,10 +856,51 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
     tunnel.visible = wv.road > 0.01;
     if (tunnel.visible) {
       tRings.forEach((m, i) => {
-        m.material.opacity = wv.road * (0.35 + 0.35 * (0.5 + 0.5 * Math.sin(time * 2.2 - i * 0.55)));
-        m.scale.setScalar(1 + Math.sin(time * 1.2 - i * 0.45) * 0.015);
+        const wave = 0.5 + 0.5 * Math.sin(time * 2.2 - i * 0.6);
+        m.material.opacity = wv.road * (0.4 + 0.45 * wave);
+        const ud = m.userData;
+        if (ud.type === 0) m.rotation.z = ud.base + Math.sin(time * 0.3 + i) * 0.12;      // icona d'app: oscilla
+        else if (ud.type === 2) m.scale.setScalar(1 + Math.pow(Math.max(0, Math.sin(time * 3 - i * 0.7)), 8) * 0.06); // cuore: battito
+        else if (ud.type === 1) m.rotation.z = ud.base * 0.5;
+        else m.rotation.z = time * 0.1;
       });
-      portals.forEach((p, i) => { p.material.opacity = wv.road * 0.95; p.rotation.z = time * (0.2 + i * 0.1); });
+      portals.forEach((p, i) => {
+        const dist = camPos.z - PHASE_Z[i];
+        const near = smooth(clamp01((14 - dist) / 6));
+        if (near > 0.6 && !p.seen) { p.seen = true; p.pop = 1; }
+        if (near < 0.2) p.seen = false;
+        p.pop = Math.max(0, p.pop - dt * 1.8);
+        p.outer.material.opacity = wv.road * 0.95;
+        p.inner.material.opacity = wv.road * (0.35 + 0.3 * Math.sin(time * 2 + i));
+        p.badge.material.opacity = wv.road * (0.4 + near * 0.6);
+        const bounce = 1 + Math.sin(p.pop * Math.PI * 3) * p.pop * 0.35;
+        p.badge.scale.setScalar(bounce);
+        p.g.rotation.z = Math.sin(time * 0.4 + i) * 0.03;
+      });
+      // oggetti social sulle pareti: hover = giro veloce
+      socObjs.forEach((m) => {
+        const ud = m.userData;
+        ud.hover = lerp(ud.hover, state.hoverSoc === m ? 1 : 0, 1 - Math.exp(-10 * dt));
+        m.position.set(Math.cos(ud.a) * ud.r, TY + Math.sin(ud.a) * ud.r + Math.sin(time * 1.2 + ud.ph) * 0.08, ud.z);
+        m.rotation.set(Math.sin(time * 0.7 + ud.ph) * 0.3, time * (0.6 + ud.hover * 3) + ud.ph, 0);
+        m.scale.setScalar(ud.s * wv.road * (1 + ud.hover * 0.3));
+      });
+      // flusso di notifiche
+      streamSets.forEach((im, si) => {
+        streamData[si].forEach((d, i) => {
+          const t = (d.ph + (reducedMotion ? 0 : time) * d.sp) % 1;
+          const z = -54 - t * 62;
+          // spariscono vicino alla camera: niente forme giganti davanti alle card
+          const fade = Math.min(1, t * 8, (1 - t) * 6, Math.max(0, (camPos.z - z - 3) / 5)) * wv.road;
+          const a = d.a + Math.sin(time * 0.8 + d.sw) * 0.15;
+          tmp.set(Math.cos(a) * d.r, TY + Math.sin(a) * d.r, z);
+          q.setFromEuler(eul.set(0, 0, Math.sin(time + d.sw) * 0.3));
+          sv.setScalar(Math.max(0.0001, fade));
+          m4.compose(tmp, q, sv);
+          im.setMatrixAt(i, m4);
+        });
+        im.instanceMatrix.needsUpdate = true;
+      });
       phaseCards.forEach((m, i) => {
         const dist = camPos.z - PHASE_Z[i];
         const approach = smooth(clamp01((16 - dist) / 9));
@@ -871,6 +964,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
         mats.forEach((m) => m.dispose());
       });
       phaseCards.forEach((m) => { m.userData.wide?.dispose(); m.userData.tall?.dispose(); });
+      portals.forEach((p) => p.badgeTex.dispose());
       marbleTex.dispose();
       dotTex.dispose();
       envTex.dispose();
