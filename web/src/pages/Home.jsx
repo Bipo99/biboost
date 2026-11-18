@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createWorld, CHAPTERS } from '../world/World.js';
 import { createConductor } from '../world/conductor.js';
+import Lenis from 'lenis';
+import 'lenis/dist/lenis.css';
 import { Scramble, Reveal, CountUp } from '../ui/Scramble.jsx';
 import { DemoForm } from '../ui/DemoForm.jsx';
 import '../styles/home.css';
@@ -94,7 +96,8 @@ export default function Home() {
   const sectionsRef = useRef([]);
   const conductorRef = useRef(null);
   const [chapter, setChapter] = useState(0);
-  const [progress, setProgress] = useState(0);
+  const barRef = useRef(null);
+  const lenisRef = useRef(null);
   const [hover, setHover] = useState(null);
   const [webgl, setWebgl] = useState(true);
   const [ready, setReady] = useState(false);
@@ -117,20 +120,31 @@ export default function Home() {
     const conductor = createConductor({
       sections: sectionsRef.current.filter(Boolean),
       reducedMotion: reduced,
+      damping: 3.6,
       onUpdate: ({ exact, smooth }) => {
         world?.setProgress(smooth);
-        setProgress(exact / (CHAPTERS.length - 1));
+        // la barra si aggiorna senza passare da React: nessun re-render durante lo scroll
+        if (barRef.current) barRef.current.style.transform = `scaleX(${exact / (CHAPTERS.length - 1)})`;
       },
       onChapter: setChapter,
     });
     conductorRef.current = conductor;
+    // Scroll morbido con inerzia (solo mouse/trackpad, mai con riduzione del movimento)
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    const lenis = !reduced && !coarse ? new Lenis({ autoRaf: true, lerp: 0.085, wheelMultiplier: 0.95 }) : null;
+    lenisRef.current = lenis;
     document.fonts?.ready.then(() => conductor.start()) ?? conductor.start();
     const t = setTimeout(() => setReady(true), 250);
-    return () => { clearTimeout(t); conductor.stop(); world?.destroy(); };
+    return () => { clearTimeout(t); lenis?.destroy(); conductor.stop(); world?.destroy(); };
   }, []);
 
   const sec = (i) => (el) => { sectionsRef.current[i] = el; };
-  const go = (i) => (e) => { e.preventDefault(); conductorRef.current?.goTo(i); };
+  const go = (i) => (e) => {
+    e.preventDefault();
+    const c = conductorRef.current;
+    if (lenisRef.current && c) lenisRef.current.scrollTo(c.anchor(i), { duration: 1.8, easing: (t) => 1 - Math.pow(1 - t, 4) });
+    else c?.goTo(i);
+  };
 
   return (
     <div className={`home ${ready ? 'is-ready' : ''}`}>
@@ -162,7 +176,7 @@ export default function Home() {
           <span>{String(CHAPTERS.length - 1).padStart(2, '0')}</span>
           <Scramble key={chapter} className="hud-label" text={LABELS[chapter]} trigger="mount" duration={520} />
         </div>
-        <div className="hud-bar"><span style={{ transform: `scaleX(${progress})` }} /></div>
+        <div className="hud-bar"><span ref={barRef} /></div>
         <div className={`mono hud-hint ${hover ? 'is-on' : ''}`}>{hintFor(hover, chapter)}</div>
       </aside>
 

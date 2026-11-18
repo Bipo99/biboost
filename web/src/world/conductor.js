@@ -63,6 +63,7 @@ export function createConductor({ sections, damping = 4.2, reducedMotion = false
       ro.observe(document.body);
       raf = requestAnimationFrame(tick);
     },
+    anchor(i) { return anchors[clamp(i, 0, anchors.length - 1)] ?? 0; },
     goTo(i) {
       const y = anchors[clamp(i, 0, anchors.length - 1)];
       scrollTo({ top: y, behavior: reducedMotion ? 'auto' : 'smooth' });

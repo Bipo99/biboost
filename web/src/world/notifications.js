@@ -160,7 +160,7 @@ function drawIcon(g, icon, x, y) {
  * @param {{ camera: THREE.PerspectiveCamera, coarse: boolean, reducedMotion: boolean }} o
  */
 export function createNotifications({ camera, coarse, reducedMotion }) {
-  const SLOTS = coarse ? 3 : 6;
+  const SLOTS = coarse ? 2 : 4; // meno card, mai ripetute, mai accavallate
   const geo = new THREE.InstancedBufferGeometry();
   const quad = new THREE.PlaneGeometry(1, 1);
   geo.index = quad.index;
@@ -198,6 +198,8 @@ export function createNotifications({ camera, coarse, reducedMotion }) {
         float a = t.a * vAlpha * (1.0 - vDepth * 0.35);
         if (a < 0.01) discard;
         gl_FragColor = vec4(c, a);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
   });
   const mesh = new THREE.Mesh(geo, mat);
@@ -218,22 +220,24 @@ export function createNotifications({ camera, coarse, reducedMotion }) {
   // Zona libera dal testo del capitolo (in NDC); su mobile solo la fascia alta
   function zone(shift, mobile) {
     if (mobile) return [lerp(-0.25, 0.25, rnd()), lerp(0.38, 0.8, rnd())];
-    if (shift < -0.05) return [lerp(0.26, 0.6, rnd()), lerp(-0.5, 0.7, rnd())];
+    if (shift < -0.05) return [lerp(0.3, 0.6, rnd()), lerp(-0.36, 0.74, rnd())];
     if (shift > 0.05) return [lerp(-0.6, -0.26, rnd()), lerp(-0.55, 0.7, rnd())];
     const side = rnd() < 0.5 ? -1 : 1;
     return [side * lerp(0.62, 0.7, rnd()), lerp(-0.6, 0.7, rnd())];
   }
   const lerp = (a, b, t) => a + (b - a) * t;
+  let s_lastScore = 1;
   // Sceglie tra più candidati il punto più lontano dalle card già visibili: niente accavallamenti
   function pickSpot(shift, mobile, self) {
     const others = slots.filter((o) => o !== self && o.alive).map((o) => o.ndc);
     const asp = camera.aspect || 1.6;
     let best = null, bestScore = -1;
-    for (let k = 0; k < 14; k++) {
+    for (let k = 0; k < 24; k++) {
       const c = zone(shift, mobile);
       const score = others.length ? Math.min(...others.map((o) => Math.hypot((c[0] - o[0]) * asp, (c[1] - o[1]) * 2.2))) : 1;
       if (score > bestScore) { bestScore = score; best = c; }
     }
+    s_lastScore = bestScore;
     return best;
   }
 
@@ -314,7 +318,12 @@ export function createNotifications({ camera, coarse, reducedMotion }) {
         if (!s.alive) {
           s.wait -= dt;
           // le notifiche vivono solo nella prima sezione
-          if (s.wait <= 0 && mesh.visible && chapter === 0 && !(mobile && i >= 2)) spawn(s, { shift, mobile });
+          if (s.wait <= 0 && mesh.visible && chapter === 0) {
+            const busy = new Set(slots.filter((o) => o.alive).map((o) => o.msg));
+            const freeMsg = MESSAGES.some((m, k) => m.ch === 0 && !busy.has(k));
+            const spot = pickSpot(shift, mobile, s);
+            if (freeMsg && s_lastScore > 0.62) spawn(s, { shift, mobile, ndc: spot }); else s.wait = 0.5;
+          }
           aAlpha.array[i] = 0;
           return;
         }

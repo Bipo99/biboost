@@ -42,7 +42,7 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; user-select:
 .hud-sep { opacity: 0.4; }
 .hud-label { margin-left: 10px; color: var(--peach); }
 .hud-bar { height: 1px; background: var(--line); overflow: hidden; }
-.hud-bar span { display: block; height: 100%; background: var(--ice); transform-origin: left; transition: transform 0.1s linear; }
+.hud-bar span { display: block; height: 100%; background: var(--ice); transform-origin: left; transform: scaleX(0); will-change: transform; }
 .hud-hint { justify-self: end; color: var(--ice-mute); transition: color 0.3s; }
 .hud-hint.is-on { color: var(--peach); }
 
@@ -168,7 +168,7 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; user-select:
 .ch--left::before { background: linear-gradient(to right, rgba(var(--glass), 0.82) 0%, rgba(var(--glass), 0.55) 34%, transparent 58%); }
 .ch--right::before { background: linear-gradient(to left, rgba(var(--glass), 0.82) 0%, rgba(var(--glass), 0.55) 34%, transparent 58%); }
 @media (max-width: 640px) {
-  .ch--left::before, .ch--right::before { background: linear-gradient(to top, rgba(var(--glass), 0.9) 0%, rgba(var(--glass), 0.6) 50%, transparent 85%); }
+  .ch--left::before, .ch--right::before { background: linear-gradient(to top, rgba(var(--glass), 0.92) 0%, rgba(var(--glass), 0.82) 70%, rgba(var(--glass), 0.4) 92%, transparent); }
 }
 
 /* Fermate di scroll dentro il tunnel: nessun contenuto DOM, il racconto è nel 3D */
