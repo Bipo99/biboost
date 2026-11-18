@@ -1,0 +1,204 @@
+// Motore del Passaparola Strutturato: tutta la logica di dominio, indipendente da HTTP.
+import { tx } from './db.js';
+import { hashPassword, randomToken } from './auth.js';
+import { HttpError, slugify } from './util.js';
+import { levelFor, badgesFor } from './levels.js';
+
+const DEDUP_MS = 30 * 60 * 1000;
+const iso = (d = new Date()) => new Date(d).toISOString();
+
+export function registerBusiness(db, { name, email, password, sector = null, plan = 'professional' }) {
+  if (db.prepare('SELECT 1 FROM businesses WHERE email = ?').get(email)) {
+    throw new HttpError(409, 'Esiste già un account con questa email');
+  }
+  const base = slugify(name);
+  let slug = base;
+  for (let i = 2; db.prepare('SELECT 1 FROM businesses WHERE slug = ?').get(slug); i++) slug = `${base}-${i}`;
+  return tx(db, () => {
+    const { lastInsertRowid: id } = db
+      .prepare('INSERT INTO businesses (name, slug, email, password_hash, sector, plan) VALUES (?,?,?,?,?,?)')
+      .run(name, slug, email, hashPassword(password), sector, plan);
+    db.prepare('INSERT INTO campaigns (business_id, name, reward_cents, discount_pct, headline) VALUES (?,?,?,?,?)')
+      .run(id, 'Passaparola', 2000, 15, `Un amico ti ha consigliato ${name}`);
+    return db.prepare('SELECT id, name, slug, email, plan, sector, created_at FROM businesses WHERE id = ?').get(id);
+  });
+}
+
+export function activeCampaign(db, businessId) {
+  return db.prepare('SELECT * FROM campaigns WHERE business_id = ? AND active = 1 ORDER BY id LIMIT 1').get(businessId);
+}
+
+export function updateCampaign(db, businessId, { reward_cents, discount_pct, headline }) {
+  const c = activeCampaign(db, businessId);
+  db.prepare('UPDATE campaigns SET reward_cents = ?, discount_pct = ?, headline = COALESCE(?, headline) WHERE id = ?')
+    .run(reward_cents, discount_pct, headline, c.id);
+  return activeCampaign(db, businessId);
+}
+
+export function createAmbassador(db, businessId, { name, email = null, phone = null, code = null }) {
+  const base = (code || slugify(name).replace(/-/g, '')).slice(0, 20) || 'amico';
+  let candidate = code || `${base}${Math.floor(10 + Math.random() * 90)}`;
+  const taken = db.prepare('SELECT 1 FROM ambassadors WHERE business_id = ? AND code = ?');
+  while (taken.get(businessId, candidate)) candidate = `${base}${Math.floor(100 + Math.random() * 900)}`;
+  const { lastInsertRowid } = db
+    .prepare('INSERT INTO ambassadors (business_id, name, email, phone, code, token) VALUES (?,?,?,?,?,?)')
+    .run(businessId, name, email, phone, candidate, randomToken());
+  return db.prepare('SELECT * FROM ambassadors WHERE id = ?').get(lastInsertRowid);
+}
+
+export function resolveLink(db, slug, code) {
+  const row = db.prepare(`
+    SELECT a.id AS ambassador_id, a.name AS ambassador_name, b.id AS business_id, b.name AS business_name,
+           b.slug, b.sector
+    FROM ambassadors a JOIN businesses b ON b.id = a.business_id
+    WHERE b.slug = ? AND a.code = ?`).get(String(slug).toLowerCase(), String(code).toLowerCase());
+  if (!row) throw new HttpError(404, 'Link non valido o scaduto');
+  const campaign = activeCampaign(db, row.business_id);
+  if (!campaign) throw new HttpError(404, 'Nessuna campagna attiva');
+  return { ...row, campaign };
+}
+
+/** Registra un click; deduplica stesso visitatore + ambassador entro 30 minuti. Ritorna true se nuovo. */
+export function recordClick(db, link, { ipHash, ua = '', now = new Date() }) {
+  const since = iso(new Date(now).getTime() - DEDUP_MS);
+  const dup = db.prepare('SELECT 1 FROM clicks WHERE ambassador_id = ? AND ip_hash = ? AND created_at > ?')
+    .get(link.ambassador_id, ipHash, since);
+  if (dup) return false;
+  db.prepare('INSERT INTO clicks (ambassador_id, campaign_id, ip_hash, ua, created_at) VALUES (?,?,?,?,?)')
+    .run(link.ambassador_id, link.campaign.id, ipHash, String(ua).slice(0, 200), iso(now));
+  return true;
+}
+
+export function createLead(db, link, { name, email, phone, service, now = new Date() }) {
+  const { lastInsertRowid } = db
+    .prepare('INSERT INTO leads (ambassador_id, campaign_id, name, email, phone, service, created_at) VALUES (?,?,?,?,?,?,?)')
+    .run(link.ambassador_id, link.campaign.id, name, email, phone, service, iso(now));
+  return db.prepare('SELECT id, name, service, status, created_at FROM leads WHERE id = ?').get(lastInsertRowid);
+}
+
+function ownedLead(db, businessId, leadId) {
+  const lead = db.prepare(`
+    SELECT l.*, a.business_id FROM leads l JOIN ambassadors a ON a.id = l.ambassador_id
+    WHERE l.id = ? AND a.business_id = ?`).get(leadId, businessId);
+  if (!lead) throw new HttpError(404, 'Lead non trovato');
+  return lead;
+}
+
+/** Conferma il pagamento: il lead diventa cliente e l'ambassador riceve il credito (una sola volta). */
+export function convertLead(db, businessId, leadId, { amount_cents = null, now = new Date() } = {}) {
+  return tx(db, () => {
+    const lead = ownedLead(db, businessId, leadId);
+    if (lead.status !== 'pending') throw new HttpError(409, 'Lead già gestito');
+    const campaign = db.prepare('SELECT * FROM campaigns WHERE id = ?').get(lead.campaign_id) || activeCampaign(db, businessId);
+    db.prepare("UPDATE leads SET status = 'converted', amount_cents = ?, converted_at = ? WHERE id = ?")
+      .run(amount_cents, iso(now), lead.id);
+    db.prepare('INSERT INTO wallet_tx (ambassador_id, business_id, lead_id, amount_cents, note, created_at) VALUES (?,?,?,?,?,?)')
+      .run(lead.ambassador_id, businessId, lead.id, campaign.reward_cents, `Amico acquisito: ${lead.name}`, iso(now));
+    return { lead_id: lead.id, credited_cents: campaign.reward_cents, balance_cents: balance(db, lead.ambassador_id) };
+  });
+}
+
+export function rejectLead(db, businessId, leadId) {
+  const lead = ownedLead(db, businessId, leadId);
+  if (lead.status !== 'pending') throw new HttpError(409, 'Lead già gestito');
+  db.prepare("UPDATE leads SET status = 'rejected' WHERE id = ?").run(lead.id);
+  return { lead_id: lead.id, status: 'rejected' };
+}
+
+export function balance(db, ambassadorId) {
+  return db.prepare('SELECT COALESCE(SUM(amount_cents),0) AS b FROM wallet_tx WHERE ambassador_id = ?').get(ambassadorId).b;
+}
+
+/** Riscatto del credito in negozio: scala il saldo, mai sotto zero. */
+export function redeem(db, businessId, ambassadorId, amountCents, note = 'Credito utilizzato in negozio') {
+  return tx(db, () => {
+    const amb = db.prepare('SELECT id FROM ambassadors WHERE id = ? AND business_id = ?').get(ambassadorId, businessId);
+    if (!amb) throw new HttpError(404, 'Ambassador non trovato');
+    const b = balance(db, amb.id);
+    if (amountCents > b) throw new HttpError(400, 'Credito insufficiente');
+    db.prepare('INSERT INTO wallet_tx (ambassador_id, business_id, amount_cents, note) VALUES (?,?,?,?)')
+      .run(amb.id, businessId, -amountCents, note);
+    return { balance_cents: b - amountCents };
+  });
+}
+
+const AMB_STATS = `
+  SELECT a.id, a.name, a.email, a.phone, a.code, a.token, a.created_at,
+    (SELECT COUNT(*) FROM clicks c WHERE c.ambassador_id = a.id) AS clicks,
+    (SELECT COUNT(*) FROM leads l WHERE l.ambassador_id = a.id) AS leads,
+    (SELECT COUNT(*) FROM leads l WHERE l.ambassador_id = a.id AND l.status = 'converted') AS conversions,
+    (SELECT COALESCE(SUM(amount_cents),0) FROM wallet_tx w WHERE w.ambassador_id = a.id) AS balance_cents,
+    (SELECT COALESCE(SUM(amount_cents),0) FROM wallet_tx w WHERE w.ambassador_id = a.id AND w.amount_cents > 0) AS earned_cents
+  FROM ambassadors a`;
+
+export function listAmbassadors(db, businessId) {
+  return db.prepare(`${AMB_STATS} WHERE a.business_id = ? ORDER BY conversions DESC, clicks DESC, a.id`).all(businessId)
+    .map((a) => ({ ...a, level: levelFor(a.conversions).name }));
+}
+
+export function listLeads(db, businessId, status = null) {
+  const rows = db.prepare(`
+    SELECT l.id, l.name, l.email, l.phone, l.service, l.status, l.amount_cents, l.created_at, l.converted_at,
+           a.id AS ambassador_id, a.name AS ambassador_name
+    FROM leads l JOIN ambassadors a ON a.id = l.ambassador_id
+    WHERE a.business_id = ? ${status ? 'AND l.status = ?' : ''}
+    ORDER BY CASE l.status WHEN 'pending' THEN 0 ELSE 1 END, l.created_at DESC LIMIT 200`);
+  return status ? rows.all(businessId, status) : rows.all(businessId);
+}
+
+export function stats(db, businessId, now = new Date()) {
+  const one = (sql) => db.prepare(sql).get(businessId);
+  const clicks = one('SELECT COUNT(*) n FROM clicks c JOIN ambassadors a ON a.id = c.ambassador_id WHERE a.business_id = ?').n;
+  const leads = one('SELECT COUNT(*) n FROM leads l JOIN ambassadors a ON a.id = l.ambassador_id WHERE a.business_id = ?').n;
+  const pending = one("SELECT COUNT(*) n FROM leads l JOIN ambassadors a ON a.id = l.ambassador_id WHERE a.business_id = ? AND l.status='pending'").n;
+  const conversions = one("SELECT COUNT(*) n FROM leads l JOIN ambassadors a ON a.id = l.ambassador_id WHERE a.business_id = ? AND l.status='converted'").n;
+  const credits = one('SELECT COALESCE(SUM(amount_cents),0) n FROM wallet_tx WHERE business_id = ? AND amount_cents > 0').n;
+  const redeemed = -one('SELECT COALESCE(SUM(amount_cents),0) n FROM wallet_tx WHERE business_id = ? AND amount_cents < 0').n;
+  const ambassadors = one('SELECT COUNT(*) n FROM ambassadors WHERE business_id = ?').n;
+  const active = one('SELECT COUNT(DISTINCT c.ambassador_id) n FROM clicks c JOIN ambassadors a ON a.id = c.ambassador_id WHERE a.business_id = ?').n;
+  const revenue = one("SELECT COALESCE(SUM(amount_cents),0) n FROM leads l JOIN ambassadors a ON a.id = l.ambassador_id WHERE a.business_id = ? AND l.status='converted'").n;
+
+  // Serie ultimi 30 giorni
+  const start = new Date(now);
+  start.setUTCHours(0, 0, 0, 0);
+  start.setUTCDate(start.getUTCDate() - 29);
+  const days = Array.from({ length: 30 }, (_, i) => {
+    const d = new Date(start);
+    d.setUTCDate(d.getUTCDate() + i);
+    return { day: d.toISOString().slice(0, 10), clicks: 0, leads: 0, conversions: 0 };
+  });
+  const idx = Object.fromEntries(days.map((d, i) => [d.day, i]));
+  const fill = (sql, key) => {
+    for (const r of db.prepare(sql).all(businessId, start.toISOString())) if (idx[r.day] !== undefined) days[idx[r.day]][key] = r.n;
+  };
+  fill('SELECT substr(c.created_at,1,10) day, COUNT(*) n FROM clicks c JOIN ambassadors a ON a.id=c.ambassador_id WHERE a.business_id=? AND c.created_at >= ? GROUP BY day', 'clicks');
+  fill('SELECT substr(l.created_at,1,10) day, COUNT(*) n FROM leads l JOIN ambassadors a ON a.id=l.ambassador_id WHERE a.business_id=? AND l.created_at >= ? GROUP BY day', 'leads');
+  fill("SELECT substr(l.converted_at,1,10) day, COUNT(*) n FROM leads l JOIN ambassadors a ON a.id=l.ambassador_id WHERE a.business_id=? AND l.status='converted' AND l.converted_at >= ? GROUP BY day", 'conversions');
+
+  return {
+    clicks, leads, pending, conversions, ambassadors, active_ambassadors: active,
+    credits_cents: credits, redeemed_cents: redeemed, revenue_cents: revenue,
+    cac_cents: conversions ? Math.round(credits / conversions) : 0,
+    conversion_rate: clicks ? conversions / clicks : 0,
+    series: days,
+    top: listAmbassadors(db, businessId).slice(0, 5),
+  };
+}
+
+export function ambassadorPortal(db, token) {
+  const a = db.prepare(`${AMB_STATS} WHERE a.token = ?`).get(String(token));
+  if (!a) throw new HttpError(404, 'Profilo non trovato');
+  const b = db.prepare('SELECT id, name, slug, sector FROM businesses WHERE id = (SELECT business_id FROM ambassadors WHERE id = ?)').get(a.id);
+  const campaign = activeCampaign(db, b.id);
+  const txs = db.prepare('SELECT amount_cents, note, created_at FROM wallet_tx WHERE ambassador_id = ? ORDER BY created_at DESC, id DESC LIMIT 50').all(a.id);
+  const { token: _t, ...pub } = a;
+  return {
+    ambassador: pub,
+    business: b,
+    campaign: { reward_cents: campaign.reward_cents, discount_pct: campaign.discount_pct },
+    link_path: `/r/${b.slug}/${a.code}`,
+    level: levelFor(a.conversions),
+    badges: badgesFor(a),
+    transactions: txs,
+  };
+}

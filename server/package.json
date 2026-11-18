@@ -1,0 +1,12 @@
+{
+  "name": "@biboost/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --disable-warning=ExperimentalWarning index.js",
+    "start": "node --disable-warning=ExperimentalWarning index.js",
+    "seed": "node --disable-warning=ExperimentalWarning seed.js",
+    "test": "node --disable-warning=ExperimentalWarning --test"
+  },
+  "dependencies": { "express": "^4.21.2" }
+}
