@@ -306,7 +306,9 @@ export function createWorld(canvas, { reducedMotion = false, onHover } = {}) {
     camera.fov = lerp(A.fov, B.fov, t) + clamp01(portrait) * 8;
     // Sposta il soggetto di lato rispetto al testo (solo su schermi larghi)
     const shift = aspect > 1.1 ? lerp(A.shift, B.shift, t) : 0;
-    camera.setViewOffset(w, h, shift * w * 0.5, 0, w, h);
+    // In verticale il testo sta in basso: alza il soggetto nella parte alta dello schermo
+    const lift = aspect < 0.85 ? h * 0.17 : 0;
+    camera.setViewOffset(w, h, shift * w * 0.5, lift, w, h);
     return wv;
   }
 

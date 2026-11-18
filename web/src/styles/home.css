@@ -60,8 +60,8 @@
 .line > span { display: inline-block; transform: translateY(105%); transition: transform 1.4s var(--ease); }
 .is-ready .line > span { transform: none; }
 .is-ready .line:nth-child(2) > span { transition-delay: 0.12s; }
-.lead { font-size: clamp(17px, 1.6vw, 21px); color: var(--ice-dim); max-width: 34em; margin: 0 0 32px; }
-.lead-sm { color: var(--ice-dim); margin: 0 0 24px; }
+.home .lead { font-size: clamp(17px, 1.6vw, 21px); color: var(--ice-dim); max-width: 34em; margin: 0 0 32px; }
+.home .lead-sm { color: var(--ice-dim); margin: 0 0 24px; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .hero-meta { position: absolute; right: var(--gutter); bottom: 18vh; display: grid; gap: 10px; text-align: right; color: var(--ice-mute); }
 
@@ -102,7 +102,7 @@
 .stats strong { font-family: var(--display); font-weight: 400; font-size: clamp(48px, 5vw, 72px); line-height: 1; }
 .stats span.mono { color: var(--ice-dim); }
 .stats .is-warm strong { color: var(--peach); }
-.note { color: var(--ice-mute); margin: 0 0 18px; line-height: 1.7; }
+.home .note { color: var(--ice-mute); margin: 0 0 18px; line-height: 1.7; }
 
 /* Piani */
 .plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 40px; }
@@ -176,7 +176,9 @@
   .ch--hero { padding-bottom: 14vh; }
   .hero-meta { display: none; }
   .ch-in > * { text-shadow: 0 1px 18px rgba(4, 9, 11, 0.9); }
-  .modules, .stats { grid-template-columns: 1fr; }
+  .modules { grid-template-columns: 1fr; }
+  .stats > div { padding: 16px; }
+  .stats strong { font-size: 44px; }
   .grid2 { grid-template-columns: 1fr; }
   .kpis { grid-template-columns: 1fr 1fr; }
   .kpis > div { border-left: 0 !important; border-top: 1px solid var(--line); }

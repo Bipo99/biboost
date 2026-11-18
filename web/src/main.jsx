@@ -2,7 +2,7 @@ import React, { Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
 import './styles/base.css';
-import Home from './pages/Home.jsx';
+const Home = lazy(() => import('./pages/Home.jsx'));
 
 // Le pagine si caricano solo quando servono (la home resta leggera)
 const pages = import.meta.glob('./pages/{Auth,Referral,Ambassador}.jsx');
