@@ -7,6 +7,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { createNotifications } from './notifications.js';
 
 const SKY_TOP = new THREE.Color('#fbfdfe');
 const SKY_LOW = new THREE.Color('#dcecef');
@@ -70,6 +71,8 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 220);
   const world = new THREE.Group(); // la rete: ruota col trascinamento
   scene.add(world);
+  scene.add(camera); // le notifiche vivono nello spazio della camera
+  const notes = createNotifications({ camera, coarse, reducedMotion });
   const atlas = makeAtlas();
 
   // ── Cielo: gradiente, griglia di punti, luce del cursore, onda del click ──
@@ -291,7 +294,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   ROAD_Z.forEach((z, i) => miles.set(i, { x: 0, y: 0, z, icon: IC.one + i, color: i === 0 ? PEACH : TEAL, scale: 0.55, alpha: 0 }));
 
   // ── Sfondo: reazioni social che fluttuano + raffiche di like al click ──
-  const REACT = coarse ? 90 : 150;
+  const REACT = coarse ? 50 : 80;
   const BURST = 60;
   bg.count(REACT + BURST);
   const REACT_ICONS = [IC.heart, IC.chat, IC.at, IC.hash, IC.share, IC.heart, IC.avatar];
@@ -331,6 +334,8 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   const invWorld = new THREE.Matrix4();
   const UP = new THREE.Vector3(0, 1, 0);
   const tmpCol = new THREE.Color();
+  const tmpOrigin = new THREE.Vector3();
+  let shiftNow = 0;
   let w = 1, h = 1, aspect = 1;
 
   function resize() {
@@ -372,7 +377,11 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
     if (!drag.on || e.pointerId !== drag.id) return;
     drag.on = false;
     document.documentElement.classList.remove('is-dragging');
-    if (drag.moved < 6) burst();
+    if (drag.moved < 6) {
+      const card = notes.hit(state.pointer, w, h);
+      if (card >= 0) burst(notes.like(card, tmpOrigin));
+      else { burst(); notes.spawnAt(state.pointer, shiftNow, aspect < 0.85); }
+    }
   }
   const onLeave = () => { state.inside = false; };
   addEventListener('pointermove', onMove, { passive: true });
@@ -382,8 +391,8 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   document.addEventListener('pointerleave', onLeave);
 
   /** Click: onda + raffica di like/cuori dal punto cliccato + spinta radiale sulla rete. */
-  function burst() {
-    const origin = cursorW.x < 900 ? cursorW : camLook;
+  function burst(at = null) {
+    const origin = at || (cursorW.x < 900 ? cursorW : camLook);
     const wv = waves[waveIdx++ % waves.length];
     wv.t = 0; wv.origin.copy(origin); wv.m.visible = true;
     skyU.uWave.value.set((state.pointer.x + 1) / 2, (state.pointer.y + 1) / 2, 0);
@@ -423,6 +432,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
     camLook.set(look[0], look[1], look[2]);
     camera.fov = lerp(A.fov, B.fov, t) + clamp01(portrait) * 8;
     const shift = aspect > 1.1 ? lerp(A.shift, B.shift, t) : 0;
+    shiftNow = lerp(A.shift, B.shift, t);
     camera.setViewOffset(w, h, shift * w * 0.5, aspect < 0.85 ? h * 0.17 : 0, w, h);
     return wv;
   }
@@ -486,7 +496,9 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
     camera.position.copy(camPos);
     camera.lookAt(camLook);
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
     scene.fog.density = wv.fog;
+    notes.setChapter(Math.round(state.progress));
 
     if (!drag.on) {
       state.velY *= Math.exp(-1.8 * dt);
@@ -515,8 +527,11 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
 
     // Hover: bolla, moduli, ambassador
     let hover = null;
+    let cardHover = -1;
     if (!coarse && state.inside && !drag.on) {
-      if (raycaster.intersectObject(bubble, false).length) hover = { kind: 'core' };
+      cardHover = notes.hit(state.pointer, w, h);
+      if (cardHover >= 0) hover = { kind: 'card', index: cardHover };
+      if (!hover && raycaster.intersectObject(bubble, false).length) hover = { kind: 'core' };
       if (!hover && wv.mods > 0.3) modData.forEach((d, i) => { if (!hover && screenDist(d.pos) < 34) hover = { kind: 'module', index: i }; });
       if (!hover && wv.amb > 0.3) {
         let best = 22, bi = -1;
@@ -529,6 +544,8 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
     state.hoverMod = hover?.kind === 'module' ? hover.index : -1;
     const hk = hover ? `${hover.kind}:${hover.index ?? ''}` : '';
     if (hk !== lastHover) { lastHover = hk; onHover?.(hover); }
+
+    notes.update(dt, time, { shift: shiftNow, mobile: aspect < 0.85, hovered: cardHover, pointerS: state.pointerS });
 
     // Centro
     const beat = 1 + Math.sin(time * 2.2) * 0.03;
@@ -683,7 +700,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
       tmp.x += Math.sin(time * 0.4 + d.ph) * 0.4;
       repel(tmp, d.push, cursorW, 1.2, dt);
       tmp.add(d.push);
-      bg.set(i, { x: tmp.x, y: tmp.y, z: tmp.z, icon: d.icon, color: d.color, scale: d.s, alpha: 0.5 });
+      bg.set(i, { x: tmp.x, y: tmp.y, z: tmp.z, icon: d.icon, color: d.color, scale: d.s, alpha: 0.36 });
     }
     for (let i = 0; i < BURST; i++) {
       const b = burstData[i];
@@ -728,6 +745,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
         mats.forEach((m) => m.dispose());
       });
       atlas.dispose();
+      notes.dispose();
       envTex.dispose();
       pmrem.dispose();
       composer.dispose?.();

@@ -46,8 +46,9 @@ const PHASES = [
 
 const AMB_NAMES = ['Maria', 'Giulia', 'Francesca', 'Sara', 'Chiara', 'Martina', 'Elena', 'Valentina', 'Alessia', 'Federica', 'Luca', 'Marco', 'Andrea', 'Davide'];
 function hintFor(h) {
-  if (!h) return 'Trascina per ruotare · clicca per un like';
+  if (!h) return 'Trascina per ruotare · clicca per una notifica';
   if (h.kind === 'core') return 'La tua attività · al centro della rete';
+  if (h.kind === 'card') return 'Clicca per mettere mi piace';
   if (h.kind === 'module') return ['Sito e blog', 'Social', 'Contenuti AI', 'Pubblicità e analytics'][h.index] + ' · un solo ecosistema';
   const name = AMB_NAMES[h.index % AMB_NAMES.length];
   return h.active ? `Ambassador · ${name} · attiva il passaparola` : `Cliente fedele · ${name} · da attivare`;
