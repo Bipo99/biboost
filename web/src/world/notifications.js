@@ -160,7 +160,7 @@ function drawIcon(g, icon, x, y) {
  * @param {{ camera: THREE.PerspectiveCamera, coarse: boolean, reducedMotion: boolean }} o
  */
 export function createNotifications({ camera, coarse, reducedMotion }) {
-  const SLOTS = coarse ? 2 : 4; // meno card, mai ripetute, mai accavallate
+  const SLOTS = 2; // meno card, mai ripetute, mai accavallate
   const geo = new THREE.InstancedBufferGeometry();
   const quad = new THREE.PlaneGeometry(1, 1);
   geo.index = quad.index;

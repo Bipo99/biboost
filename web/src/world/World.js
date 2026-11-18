@@ -221,7 +221,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   }
   const mountains = new THREE.Group();
   mountains.add(new THREE.Mesh(mGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color('#14042b'), fog: false })));
-  mountains.add(new THREE.Mesh(mGeo, new THREE.MeshBasicMaterial({ color: C.cyan, wireframe: true, transparent: true, opacity: 0.38, fog: false, toneMapped: false })));
+  mountains.add(new THREE.Mesh(mGeo, new THREE.MeshBasicMaterial({ color: C.cyan, wireframe: true, transparent: true, opacity: 0.2, fog: false, toneMapped: false })));
   scene.add(mountains);
 
   // ── Luci: rosa dal sole, ciano dal lato camera, magenta nella sfera ────
@@ -239,8 +239,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   const chrome = (tint = '#ffffff', rough = 0.05) => new THREE.MeshStandardMaterial({ color: new THREE.Color(tint), metalness: 1, roughness: rough, envMapIntensity: 1.15 });
 
   // ── Colonnato in marmo (alcune colonne spezzate) ──────────────────────
-  const colFull = columnGeo(6.2, false, rand);
-  const colBroken = columnGeo(6.2, true, rand);
+  const colFull = null, colBroken = null;
   const COLS = [];
   for (let z = 6; z >= -118; z -= 12) for (const side of [-1, 1]) if (z > -58 || z < -112) COLS.push({ x: side * 7.6, z, broken: (Math.abs(z) / 12 + (side > 0 ? 1 : 0)) % 3 === 2 });
   const placeCols = (geo, list) => {
@@ -250,12 +249,12 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
     im.count = list.length;
     scene.add(im);
   };
-  placeCols(colFull, COLS.filter((c) => !c.broken));
-  placeCols(colBroken, COLS.filter((c) => c.broken));
+  // Scena semplificata: niente colonnato
+  void placeCols; void colFull; void colBroken;
 
   // ── Palme in controluce ───────────────────────────────────────────────
-  const palmGeo = makePalm(rand);
-  const PALMS = coarse ? 10 : 16;
+  const palmGeo = new THREE.BufferGeometry();
+  const PALMS = 1;
   const palms = new THREE.InstancedMesh(palmGeo, new THREE.MeshStandardMaterial({ color: new THREE.Color('#2b0c44'), roughness: 0.65, metalness: 0.1, side: THREE.DoubleSide, envMapIntensity: 0.5 }), PALMS);
   {
     const mm = new THREE.Matrix4(), qq = new THREE.Quaternion(), ss = new THREE.Vector3(), pp = new THREE.Vector3();
@@ -268,7 +267,6 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
       palms.setMatrixAt(i, mm);
     }
   }
-  scene.add(palms);
 
   // ── La rete: sfera cromata (la tua attività), anelli al neon, moduli ──
   const orbit = new THREE.Group();
@@ -309,7 +307,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   spinG.add(modLinks);
 
   // Costellazione dei clienti: sfere cromate, 24 attive con alone, amici come stelle ciano
-  const AMB = 60, ACTIVE = 24, FR = coarse ? 120 : 180, COINS = 20;
+  const AMB = 32, ACTIVE = 12, FR = coarse ? 40 : 60, COINS = 8;
   const ambMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 20, 14), chrome('#ffffff', 0.08), AMB);
   ambMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   spinG.add(ambMesh);
@@ -420,10 +418,10 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   ];
   const FRAME_COL = [C.magenta, C.cyan, C.pink, new THREE.Color('#a77bff')];
   const tRings = [];
-  for (let z = -58; z >= -114; z -= 3.5) {
+  for (let z = -58; z >= -114; z -= 7) {
     if (PHASE_Z.some((pz) => Math.abs(z - pz) < 1.6)) continue;
-    const type = tRings.length % 4;
-    const m = new THREE.Mesh(FRAME_GEOS[type], neon(FRAME_COL[(tRings.length + type) % 4], 0));
+    const type = 0;
+    const m = new THREE.Mesh(FRAME_GEOS[0], neon(tRings.length % 2 ? C.cyan : C.magenta, 0));
     m.position.set(0, TY, z);
     m.userData = { type, base: (rand() - 0.5) * 0.3 };
     tunnel.add(m);
@@ -449,7 +447,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   const SOC_TINT = ['#ffb3e6', '#a8f6ff', '#d2bcff', '#ffe9a8', '#ffffff'];
   const socMats = SOC_TINT.map((t) => chrome(t, 0.06));
   const socObjs = [];
-  for (let k = 0; socObjs.length < (coarse ? 18 : 30) && k < 400; k++) {
+  for (let k = 0; socObjs.length < 0 && k < 400; k++) {
     const z = -60 - rand() * 52;
     if (PHASE_Z.some((pz) => Math.abs(z - pz) < 2.4)) continue;
     const type = socObjs.length % SOC_TYPES.length;
@@ -463,10 +461,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   }
   // Flusso di notifiche al neon: cuori e fumetti che volano verso il sole
   const STREAM = coarse ? 24 : 44;
-  const streamSets = [
-    new THREE.InstancedMesh(new THREE.ShapeGeometry(heartShape(0.13), 12), neon(C.magenta, 0.95), STREAM),
-    new THREE.InstancedMesh(new THREE.ShapeGeometry(bubbleShape(0.3, 0.26, 0.07), 8), neon(C.cyan, 0.95), STREAM),
-  ];
+  const streamSets = []; // semplificato: nessun flusso
   streamSets.forEach((im) => { im.material.side = THREE.DoubleSide; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; tunnel.add(im); });
   const streamData = streamSets.map(() => Array.from({ length: STREAM }, () => ({ a: rand() * TAU, r: 2.1 + rand() * 0.9, ph: rand(), sp: 0.05 + rand() * 0.05, sw: rand() * TAU })));
   const phaseCards = PHASE_Z.map((z) => {
