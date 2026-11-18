@@ -220,3 +220,8 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; user-select:
 @media (max-width: 640px) {
   .ch--left::before, .ch--right::before { background: linear-gradient(to top, rgba(var(--glass), 0.9) 0%, rgba(var(--glass), 0.6) 50%, transparent 85%); }
 }
+
+/* Fermate di scroll dentro il tunnel: nessun contenuto DOM, il racconto è nel 3D */
+.ch--spacer { min-height: 115vh; }
+.ch--spacer.is-flat { min-height: 0; padding: 0; }
+.home .tunnel-hint { color: var(--frost); }

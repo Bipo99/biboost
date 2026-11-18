@@ -313,9 +313,8 @@ export function createNotifications({ camera, coarse, reducedMotion }) {
       slots.forEach((s, i) => {
         if (!s.alive) {
           s.wait -= dt;
-          // nei capitoli centrati (piani, investitori) il contenuto è largo: niente notifiche spontanee
-          const centered = !mobile && Math.abs(shift) < 0.05;
-          if (s.wait <= 0 && mesh.visible && !centered && !(mobile && i >= 2)) spawn(s, { shift, mobile });
+          // le notifiche vivono solo nella prima sezione
+          if (s.wait <= 0 && mesh.visible && chapter === 0 && !(mobile && i >= 2)) spawn(s, { shift, mobile });
           aAlpha.array[i] = 0;
           return;
         }

@@ -12,9 +12,10 @@ const NAV = [
   { i: 3, label: 'Ciclo' },
   { i: 4, label: 'Caso' },
   { i: 5, label: 'Piani' },
-  { i: 7, label: 'Investitori' },
+  { i: 10, label: 'Investitori' },
 ];
-const LABELS = ['Intro', 'Il problema', 'Ecosistema', 'Il ciclo', 'Caso studio', 'Piani', 'Roadmap', 'Investitori'];
+const LABELS = ['Intro', 'Il problema', 'Ecosistema', 'Il ciclo', 'Caso studio', 'Piani', 'Roadmap', 'Fase 1', 'Fase 2', 'Fase 3', 'Investitori'];
+const DEMO_CHAPTER = 10;
 
 const MODULES = [
   { k: '01', t: 'Passaparola strutturato', d: 'Link di referral tracciabili che trasformano i clienti fedeli in Ambassador remunerati. Il CAC scende da €100 a €20.' },
@@ -45,8 +46,8 @@ const PHASES = [
 ];
 
 const AMB_NAMES = ['Maria', 'Giulia', 'Francesca', 'Sara', 'Chiara', 'Martina', 'Elena', 'Valentina', 'Alessia', 'Federica', 'Luca', 'Marco', 'Andrea', 'Davide'];
-function hintFor(h) {
-  if (!h) return 'Trascina per ruotare · clicca per una notifica';
+function hintFor(h, chapter) {
+  if (!h) return chapter === 0 ? 'Trascina per ruotare · clicca per una notifica' : 'Trascina per ruotare · clicca per un like';
   if (h.kind === 'core') return 'La tua attività · al centro della rete';
   if (h.kind === 'card') return 'Clicca per mettere mi piace';
   if (h.kind === 'module') return ['Sito e blog', 'Social', 'Contenuti AI', 'Pubblicità e analytics'][h.index] + ' · un solo ecosistema';
@@ -69,6 +70,7 @@ export default function Home() {
     let world = null;
     try {
       world = createWorld(canvasRef.current, {
+        phases: PHASES,
         reducedMotion: reduced,
         onHover: setHover,
         // si trascina/clicca solo sugli spazi vuoti: testi, link e moduli restano selezionabili
@@ -115,7 +117,7 @@ export default function Home() {
         </nav>
         <div className="hud-cta">
           <Link to="/accedi" className="btn btn--sm">Accedi</Link>
-          <a href="#demo" onClick={go(7)} className="btn btn--sm btn--solid">Richiedi demo</a>
+          <a href="#demo" onClick={go(DEMO_CHAPTER)} className="btn btn--sm btn--solid">Richiedi demo</a>
         </div>
       </header>
 
@@ -127,7 +129,7 @@ export default function Home() {
           <span className="hud-label">{LABELS[chapter]}</span>
         </div>
         <div className="hud-bar"><span style={{ transform: `scaleX(${progress})` }} /></div>
-        <div className={`mono hud-hint ${hover ? 'is-on' : ''}`}>{hintFor(hover)}</div>
+        <div className={`mono hud-hint ${hover ? 'is-on' : ''}`}>{hintFor(hover, chapter)}</div>
       </aside>
 
       <main id="top">
@@ -141,7 +143,7 @@ export default function Home() {
             </h1>
             <p className="lead">Biboost trasforma i tuoi clienti fedeli in Ambassador: passaparola tracciato, ricompense automatiche, sito e contenuti in un unico ecosistema.</p>
             <div className="actions">
-              <a href="#demo" onClick={go(7)} className="btn btn--peach">Richiedi una demo</a>
+              <a href="#demo" onClick={go(DEMO_CHAPTER)} className="btn btn--peach">Richiedi una demo</a>
               <Link to="/accedi?demo=1" className="btn">Prova la dashboard</Link>
             </div>
           </div>
@@ -239,7 +241,8 @@ export default function Home() {
           <Reveal className="ch-in">
             <p className="mono eyebrow"><Scramble text="[06] — Roadmap · 24 mesi" /></p>
             <h2 className="display h2">Tre tappe,<br /><em>una rete che cresce</em>.</h2>
-            <ol className="phases">
+            {webgl && <p className="lead-sm tunnel-hint">Continua a scorrere: entri nel tunnel e attraversi le tre fasi.</p>}
+            <ol className={`phases ${webgl ? 'sr-only' : ''}`}>
               {PHASES.map((p) => (
                 <li key={p.n}>
                   <div className="mono phase-h"><span>{p.n}</span><span>{p.m}</span></div>
@@ -252,8 +255,13 @@ export default function Home() {
           </Reveal>
         </section>
 
-        {/* 07 INVESTITORI + DEMO */}
-        <section ref={sec(7)} className="ch ch--center ch--tall" id="investitori">
+        {/* Tunnel: tre fermate di scroll, le fasi scorrono in 3D sui portali */}
+        {PHASES.map((p, i) => (
+          <section key={p.n} ref={sec(7 + i)} className={`ch ch--spacer ${webgl ? "" : "is-flat"}`} id={`fase${i + 1}`} aria-hidden="true" />
+        ))}
+
+        {/* 10 INVESTITORI + DEMO */}
+        <section ref={sec(10)} className="ch ch--center ch--tall" id="investitori">
           <Reveal className="ch-in wide">
             <p className="mono eyebrow center"><Scramble text="[07] — Per chi investe" /></p>
             <h2 className="display h2 center">Seed <em>€600–750K</em>.</h2>

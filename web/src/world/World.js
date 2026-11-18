@@ -33,11 +33,15 @@ export const CHAPTERS = [
   { id: 'ciclo', shift: 0.2, cam: [0.5, 6.4, 10.2], look: [0, 0, 0], fov: 48, w: { frac: 0, mods: 0.35, amb: 1, act: 0.5, links: 0.5, friends: 0.4, flows: 0.6, pulses: 0, tiers: 0, road: 0, glow: 1.0, fog: 0.018 } },
   { id: 'caso', shift: -0.2, cam: [7.6, 2.8, 13.2], look: [0, 0.3, 0], fov: 48, w: { frac: 0, mods: 0.25, amb: 1, act: 1, links: 1, friends: 1, flows: 1, pulses: 1, tiers: 0, road: 0, glow: 1.2, fog: 0.014 } },
   { id: 'prezzi', shift: 0, cam: [0, -5.0, 7.6], look: [0, -6.1, 0], fov: 42, w: { frac: 0, mods: 0.25, amb: 1, act: 1, links: 1, friends: 1, flows: 0.5, pulses: 0.4, tiers: 1, road: 0, glow: 0.9, fog: 0.018 } },
-  { id: 'roadmap', shift: -0.18, cam: [3.4, -4.7, 0.5], look: [0, -6.2, -16], fov: 46, w: { frac: 0, mods: 0.25, amb: 1, act: 1, links: 1, friends: 1, flows: 0.5, pulses: 0.4, tiers: 0.3, road: 1, glow: 0.9, fog: 0.016 } },
+  { id: 'roadmap', shift: -0.18, cam: [2.8, -4.8, 7.0], look: [0, -6.2, -12], fov: 46, w: { frac: 0, mods: 0.25, amb: 1, act: 1, links: 1, friends: 1, flows: 0.5, pulses: 0.4, tiers: 0, road: 1, glow: 0.9, fog: 0.022 } },
+  { id: 'fase1', tunnel: 1, shift: 0, cam: [0.35, -6.0, -2.8], look: [0, -6.05, -16], fov: 46, w: { frac: 0, mods: 0.25, amb: 1, act: 1, links: 1, friends: 1, flows: 0.5, pulses: 0.4, tiers: 0, road: 1, glow: 0.9, fog: 0.022 } },
+  { id: 'fase2', tunnel: 1, shift: 0, cam: [-0.35, -6.0, -12.8], look: [0, -6.05, -26], fov: 46, w: { frac: 0, mods: 0.25, amb: 1, act: 1, links: 1, friends: 1, flows: 0.5, pulses: 0.4, tiers: 0, road: 1, glow: 0.9, fog: 0.022 } },
+  { id: 'fase3', tunnel: 1, shift: 0, cam: [0.35, -6.0, -22.8], look: [0, -6.05, -36], fov: 46, w: { frac: 0, mods: 0.25, amb: 1, act: 1, links: 1, friends: 1, flows: 0.5, pulses: 0.4, tiers: 0, road: 1, glow: 0.9, fog: 0.022 } },
   { id: 'investitori', shift: 0, cam: [0, 7.5, 25], look: [0, -0.6, 0], fov: 44, w: { frac: 0, mods: 0.25, amb: 1, act: 1, links: 1, friends: 1, flows: 1, pulses: 1, tiers: 1, road: 1, glow: 1.3, fog: 0.01 } },
 ];
 
 const TAU = Math.PI * 2;
+const PHASE_Z = [-8, -18, -28]; // portali delle tre fasi nel tunnel
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -53,7 +57,7 @@ function rng(seed = 7) {
  *   onHover?: (info: null | { kind: 'core' } | { kind: 'ambassador', index: number, active: boolean } | { kind: 'module', index: number }) => void,
  *   canDrag?: (target: EventTarget) => boolean }} opts
  */
-export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = () => false } = {}) {
+export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = () => false, phases = [] } = {}) {
   const rand = rng(1118);
   const coarse = matchMedia('(pointer: coarse)').matches;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !coarse, powerPreference: 'high-performance', alpha: false });
@@ -272,26 +276,59 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   tierFloor.position.y = -1.2;
   tierGroup.add(tierFloor);
 
-  // ── Roadmap: una linea con tre tappe numerate ─────────────────────────
+  // ── Roadmap: un tunnel di anelli; le fasi scorrono sui portali mentre la camera ci vola dentro ──
   const road = new THREE.Group();
   road.position.set(0, -6.2, 0);
   scene.add(road);
-  const roadLine = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 34, 6), new THREE.MeshBasicMaterial({ color: PEACH, transparent: true, opacity: 0 }));
+  const roadLine = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 42, 6), new THREE.MeshBasicMaterial({ color: PEACH, transparent: true, opacity: 0 }));
   roadLine.rotation.x = Math.PI / 2;
-  roadLine.position.z = -15;
+  roadLine.position.set(0, -2.1, -17);
   road.add(roadLine);
-  const ROAD_Z = [-5, -12, -20];
-  const portals = ROAD_Z.map((z, i) => {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.1 + i * 0.35, 0.012, 8, 96), new THREE.MeshBasicMaterial({ color: i === 0 ? PEACH : TEAL, transparent: true, opacity: 0 }));
+  const ringGeo = new THREE.TorusGeometry(2.6, 0.009, 6, 120);
+  const rings = [];
+  for (let z = 2; z >= -38; z -= 2) {
+    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: TEAL, transparent: true, opacity: 0 }));
+    m.position.z = z;
+    road.add(m);
+    rings.push(m);
+  }
+  const portals = PHASE_Z.map((z, i) => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.95, 0.024, 8, 160), new THREE.MeshBasicMaterial({ color: i === 0 ? PEACH : TEAL, transparent: true, opacity: 0 }));
     ring.position.z = z;
     road.add(ring);
     return ring;
   });
-  const miles = createBillboards(atlas, 3, { near: 40, far: 80 });
-  miles.count(3);
-  miles.mesh.renderOrder = 4;
-  road.add(miles.mesh);
-  ROAD_Z.forEach((z, i) => miles.set(i, { x: 0, y: 0, z, icon: IC.one + i, color: i === 0 ? PEACH : TEAL, scale: 0.55, alpha: 0 }));
+  // Persone che si aggiungono lungo le pareti: più si avanza, più la rete è fitta
+  const PEOPLE = coarse ? 40 : 70;
+  const people = createBillboards(atlas, PEOPLE, { near: 18, far: 40 });
+  people.count(PEOPLE);
+  people.mesh.renderOrder = 4;
+  road.add(people.mesh);
+  const peopleData = Array.from({ length: PEOPLE }, (_, i) => {
+    const t = Math.sqrt(rand());
+    return { a: rand() * TAU, z: -1 - t * 35, r: 2.25 + rand() * 0.25, s: 0.18 + rand() * 0.12, color: PASTEL[i % PASTEL.length], sp: (rand() - 0.5) * 0.25 };
+  });
+  // Card delle fasi: testo vero disegnato su canvas, una per portale
+  const phaseCards = PHASE_Z.map((z) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false }));
+    m.position.set(0, 0.1, z + 0.02);
+    m.visible = false;
+    m.renderOrder = 6;
+    road.add(m);
+    return m;
+  });
+  const phaseFonts = document.fonts?.load
+    ? Promise.all(['400 84px "Instrument Serif"', '300 30px "Inter Tight"', '500 22px "JetBrains Mono"'].map((f) => document.fonts.load(f))).catch(() => {})
+    : Promise.resolve();
+  Promise.race([phaseFonts, new Promise((r) => setTimeout(r, 1800))]).then(() => {
+    phases.slice(0, 3).forEach((ph, i) => {
+      const wide = drawPhaseCard(ph, i, false);
+      const tall = drawPhaseCard(ph, i, true);
+      [wide, tall].forEach((t) => { t.anisotropy = renderer.capabilities.getMaxAnisotropy(); });
+      phaseCards[i].userData = { wide, tall, layout: '' };
+      phaseCards[i].visible = true;
+    });
+  });
 
   // ── Sfondo: reazioni social che fluttuano + raffiche di like al click ──
   const REACT = coarse ? 50 : 80;
@@ -380,7 +417,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
     if (drag.moved < 6) {
       const card = notes.hit(state.pointer, w, h);
       if (card >= 0) burst(notes.like(card, tmpOrigin));
-      else { burst(); notes.spawnAt(state.pointer, shiftNow, aspect < 0.85); }
+      else { burst(); if (Math.round(state.progress) === 0) notes.spawnAt(state.pointer, shiftNow, aspect < 0.85); }
     }
   }
   const onLeave = () => { state.inside = false; };
@@ -424,7 +461,8 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
     const wv = {};
     for (const k in A.w) wv[k] = lerp(A.w[k], B.w[k], t);
     const portrait = aspect < 0.85 ? (0.85 - aspect) / 0.4 : 0;
-    const pull = 1 + clamp01(portrait) * 0.55;
+    const tun = lerp(A.tunnel || 0, B.tunnel || 0, t); // dentro il tunnel la camera non arretra
+    const pull = 1 + clamp01(portrait) * 0.55 * (1 - tun);
     const look = A.look.map((v, k) => lerp(v, B.look[k], t));
     const cam = A.cam.map((v, k) => lerp(v, B.cam[k], t));
     tmp.set(cam[0] - look[0], cam[1] - look[1], cam[2] - look[2]).multiplyScalar(pull);
@@ -433,7 +471,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
     camera.fov = lerp(A.fov, B.fov, t) + clamp01(portrait) * 8;
     const shift = aspect > 1.1 ? lerp(A.shift, B.shift, t) : 0;
     shiftNow = lerp(A.shift, B.shift, t);
-    camera.setViewOffset(w, h, shift * w * 0.5, aspect < 0.85 ? h * 0.17 : 0, w, h);
+    camera.setViewOffset(w, h, shift * w * 0.5, aspect < 0.85 ? h * 0.17 * (1 - tun) : 0, w, h);
     return wv;
   }
 
@@ -664,18 +702,47 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
       tierFloor.material.opacity = 0.3 * wv.tiers;
     }
 
-    // Roadmap
+    // Roadmap: tunnel
     road.visible = wv.road > 0.01;
     if (road.visible) {
-      roadLine.material.opacity = wv.road * 0.85;
-      roadLine.scale.y = Math.max(0.0001, wv.road);
-      portals.forEach((p, i) => {
-        const o = smooth(clamp01(wv.road * 1.6 - i * 0.25));
-        p.material.opacity = o * 0.6;
-        p.rotation.z = time * (0.1 + i * 0.05);
-        miles.set(i, { x: 0, y: 0, z: ROAD_Z[i], icon: IC.one + i, color: i === 0 ? PEACH : TEAL, scale: 0.55 * o, alpha: o });
+      roadLine.material.opacity = wv.road * 0.7;
+      rings.forEach((m, i) => {
+        m.material.opacity = wv.road * 0.32 * smooth(clamp01(wv.road * 1.4 - i * 0.02));
+        m.rotation.z = time * 0.05 + i * 0.3;
+        m.scale.setScalar(1 + Math.sin(time * 1.2 - i * 0.45) * 0.015); // il tunnel "respira"
       });
-      miles.update();
+      portals.forEach((p, i) => {
+        p.material.opacity = wv.road * 0.75;
+        p.rotation.z = time * (0.1 + i * 0.05);
+      });
+      // Le card arrivano dal lato mentre ti avvicini e si dissolvono quando le attraversi
+      phaseCards.forEach((m, i) => {
+        const dist = camPos.z - PHASE_Z[i];
+        const approach = smooth(clamp01((16 - dist) / 9));
+        const leave = smooth(clamp01((dist - 0.6) / 1.8));
+        m.material.opacity = wv.road * approach * leave;
+        const side = i % 2 ? -1 : 1;
+        m.position.x = side * (1 - approach) * 2.4;
+        m.rotation.y = -side * (1 - approach) * 0.5;
+        m.position.y = 0.1 + Math.sin(time * 0.8 + i) * 0.04;
+        // layout: orizzontale su schermi larghi, verticale sui telefoni
+        const layout = aspect < 0.85 ? 'tall' : 'wide';
+        const ud = m.userData;
+        if (ud.wide && ud.layout !== layout) {
+          ud.layout = layout;
+          m.material.map = ud[layout];
+          m.material.needsUpdate = true;
+        }
+        if (layout === 'tall') m.scale.set(2.05, 2.46, 1);
+        else m.scale.set(3.6, 1.5, 1);
+      });
+      for (let i = 0; i < PEOPLE; i++) {
+        const d = peopleData[i];
+        const a = d.a + time * d.sp;
+        const grow = smooth(clamp01(wv.road * 1.5 - (-d.z / 35) * 0.5));
+        people.set(i, { x: Math.cos(a) * d.r, y: Math.sin(a) * d.r, z: d.z, icon: IC.avatar, color: d.color, scale: d.s * grow, alpha: grow * 0.9 });
+      }
+      people.update();
     }
 
     // Onde
@@ -745,6 +812,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
         mats.forEach((m) => m.dispose());
       });
       atlas.dispose();
+      phaseCards.forEach((m) => { m.userData.wide?.dispose(); m.userData.tall?.dispose(); });
       notes.dispose();
       envTex.dispose();
       pmrem.dispose();
@@ -873,4 +941,82 @@ function makeAtlas() {
   tex.colorSpace = THREE.NoColorSpace;
   tex.anisotropy = 4;
   return tex;
+}
+
+// ── Card di una fase della roadmap (canvas 2x, testo vero). tall = versione verticale per telefoni ──
+function drawPhaseCard(ph, i, tall) {
+  const Wc = tall ? 1000 : 1440, Hc = tall ? 1200 : 600;
+  const c = document.createElement('canvas');
+  c.width = Wc; c.height = Hc;
+  const g = c.getContext('2d');
+  const warm = i === 0;
+  const accent = warm ? '#e07a5a' : '#2f7f8b';
+  g.shadowColor = 'rgba(15, 42, 44, 0.18)';
+  g.shadowBlur = 40;
+  g.shadowOffsetY = 16;
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.roundRect(40, 30, Wc - 80, Hc - 90, 48);
+  g.fill();
+  g.shadowColor = 'transparent';
+  g.lineWidth = 3;
+  g.strokeStyle = warm ? 'rgba(224, 122, 90, 0.6)' : 'rgba(47, 127, 139, 0.35)';
+  g.stroke();
+  const num = (x, y, r) => {
+    g.fillStyle = accent;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff';
+    g.font = `400 ${Math.round(r * 1.3)}px "Instrument Serif", serif`;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(i + 1), x, y + r * 0.08);
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  };
+  const meta = ph.n.toUpperCase() + '   ·   ' + ph.m.toUpperCase();
+  if (tall) {
+    num(170, 190, 84);
+    g.font = '500 40px "JetBrains Mono", monospace';
+    g.fillStyle = warm ? '#cf5d3b' : '#237683';
+    g.fillText(meta, 110, 360);
+    g.font = '400 110px "Instrument Serif", serif';
+    g.fillStyle = '#0f2a2c';
+    const tl = wrapText(g, ph.t, 110, 480, Wc - 220, 104, 2);
+    g.font = '300 52px "Inter Tight", sans-serif';
+    g.fillStyle = '#3c585c';
+    wrapText(g, ph.d, 110, 480 + tl * 104 + 70, Wc - 220, 70, 4);
+    g.font = '500 42px "JetBrains Mono", monospace';
+    g.fillStyle = '#cf5d3b';
+    g.fillText('→  ' + ph.goal.toUpperCase(), 110, Hc - 130);
+  } else {
+    num(170, 165, 74);
+    g.font = '500 30px "JetBrains Mono", monospace';
+    g.fillStyle = warm ? '#cf5d3b' : '#237683';
+    g.fillText(meta, 290, 145);
+    g.font = '400 92px "Instrument Serif", serif';
+    g.fillStyle = '#0f2a2c';
+    g.fillText(ph.t, 290, 235);
+    g.font = '300 42px "Inter Tight", sans-serif';
+    g.fillStyle = '#3c585c';
+    wrapText(g, ph.d, 110, 360, Wc - 220, 56, 2);
+    g.font = '500 32px "JetBrains Mono", monospace';
+    g.fillStyle = '#cf5d3b';
+    g.fillText('→  ' + ph.goal.toUpperCase(), 110, Hc - 110);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function wrapText(g, text, x, y, max, lh, maxLines) {
+  const words = text.split(' ');
+  let line = '', n = 0;
+  for (const wd of words) {
+    const test = line ? line + ' ' + wd : wd;
+    if (g.measureText(test).width > max && line) {
+      g.fillText(line, x, y + n * lh);
+      line = wd;
+      if (++n >= maxLines) return n;
+    } else line = test;
+  }
+  if (line) { g.fillText(line, x, y + n * lh); n++; }
+  return n;
 }
