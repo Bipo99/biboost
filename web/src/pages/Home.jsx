@@ -44,13 +44,21 @@ const PHASES = [
   { n: 'Fase 3', m: 'Mesi 13–24', t: 'Scalabilità e marketplace', d: 'Marketplace creator, API enterprise, espansione a 4.000 clienti.', goal: 'ARR €7,2M' },
 ];
 
+const AMB_NAMES = ['Maria', 'Giulia', 'Francesca', 'Sara', 'Chiara', 'Martina', 'Elena', 'Valentina', 'Alessia', 'Federica', 'Luca', 'Marco', 'Andrea', 'Davide'];
+function hintFor(h) {
+  if (!h) return 'Trascina per ruotare · clicca per un’onda';
+  if (h.kind === 'core') return 'Nucleo · la tua PMI';
+  const name = AMB_NAMES[h.index % AMB_NAMES.length];
+  return h.active ? `Ambassador · ${name} · attiva il passaparola` : `Cliente fedele · ${name} · da attivare`;
+}
+
 export default function Home() {
   const canvasRef = useRef(null);
   const sectionsRef = useRef([]);
   const conductorRef = useRef(null);
   const [chapter, setChapter] = useState(0);
   const [progress, setProgress] = useState(0);
-  const [hoverCore, setHoverCore] = useState(false);
+  const [hover, setHover] = useState(null);
   const [webgl, setWebgl] = useState(true);
   const [ready, setReady] = useState(false);
 
@@ -58,7 +66,12 @@ export default function Home() {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let world = null;
     try {
-      world = createWorld(canvasRef.current, { reducedMotion: reduced, onHover: setHoverCore });
+      world = createWorld(canvasRef.current, {
+        reducedMotion: reduced,
+        onHover: setHover,
+        // si trascina/clicca solo sugli spazi vuoti: testi, link e moduli restano selezionabili
+        canDrag: (t) => t instanceof Element && (t.classList.contains('ch') || t.classList.contains('ch-in') || t === canvasRef.current),
+      });
     } catch (e) {
       console.warn('WebGL non disponibile', e);
       setWebgl(false);
@@ -112,7 +125,7 @@ export default function Home() {
           <span className="hud-label">{LABELS[chapter]}</span>
         </div>
         <div className="hud-bar"><span style={{ transform: `scaleX(${progress})` }} /></div>
-        <div className={`mono hud-hint ${hoverCore ? 'is-on' : ''}`}>{hoverCore ? 'Nucleo · la tua PMI' : 'Scorri per esplorare'}</div>
+        <div className={`mono hud-hint ${hover ? 'is-on' : ''}`}>{hintFor(hover)}</div>
       </aside>
 
       <main id="top">
