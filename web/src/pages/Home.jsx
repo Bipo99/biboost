@@ -46,8 +46,9 @@ const PHASES = [
 
 const AMB_NAMES = ['Maria', 'Giulia', 'Francesca', 'Sara', 'Chiara', 'Martina', 'Elena', 'Valentina', 'Alessia', 'Federica', 'Luca', 'Marco', 'Andrea', 'Davide'];
 function hintFor(h) {
-  if (!h) return 'Trascina per ruotare · clicca per un’onda';
-  if (h.kind === 'core') return 'Nucleo · la tua PMI';
+  if (!h) return 'Trascina per ruotare · clicca per un like';
+  if (h.kind === 'core') return 'La tua attività · al centro della rete';
+  if (h.kind === 'module') return ['Sito e blog', 'Social', 'Contenuti AI', 'Pubblicità e analytics'][h.index] + ' · un solo ecosistema';
   const name = AMB_NAMES[h.index % AMB_NAMES.length];
   return h.active ? `Ambassador · ${name} · attiva il passaparola` : `Cliente fedele · ${name} · da attivare`;
 }
@@ -166,7 +167,7 @@ export default function Home() {
         <section ref={sec(2)} className="ch ch--left ch--tall" id="ecosistema">
           <Reveal className="ch-in">
             <p className="mono eyebrow"><Scramble text="[02] — La soluzione" /></p>
-            <h2 className="display h2">Un solo cristallo.<br /><em>Quattro facce.</em></h2>
+            <h2 className="display h2">Un solo ecosistema.<br /><em>Tutto connesso.</em></h2>
             <div className="modules">
               {MODULES.map((m) => (
                 <article key={m.k} className="module">
@@ -216,7 +217,7 @@ export default function Home() {
         <section ref={sec(5)} className="ch ch--center ch--tall" id="prezzi">
           <Reveal className="ch-in wide">
             <p className="mono eyebrow center"><Scramble text="[05] — Piani" /></p>
-            <h2 className="display h2 center">Tre cristalli. <em>Scegli il tuo.</em></h2>
+            <h2 className="display h2 center">Tre reti. <em>Scegli la tua.</em></h2>
             <div className="plans">
               {PLANS.map((p) => (
                 <article key={p.id} className={`plan ${p.featured ? 'is-featured' : ''}`}>
@@ -236,7 +237,7 @@ export default function Home() {
         <section ref={sec(6)} className="ch ch--left ch--tall" id="roadmap">
           <Reveal className="ch-in">
             <p className="mono eyebrow"><Scramble text="[06] — Roadmap · 24 mesi" /></p>
-            <h2 className="display h2">Tre portali,<br /><em>una direzione</em>.</h2>
+            <h2 className="display h2">Tre tappe,<br /><em>una rete che cresce</em>.</h2>
             <ol className="phases">
               {PHASES.map((p) => (
                 <li key={p.n}>
