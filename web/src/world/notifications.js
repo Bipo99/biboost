@@ -173,7 +173,7 @@ export function createNotifications({ camera, coarse, reducedMotion }) {
 
   const fontsReady = document.fonts?.load ? Promise.all([document.fonts.load('600 24px "Inter Tight"'), document.fonts.load('400 22px "Inter Tight"')]).catch(() => {}) : Promise.resolve();
   const ready = Promise.race([fontsReady, new Promise((r) => setTimeout(r, 1500))]); // non aspettare all'infinito il font
-  const uniforms = { uAtlas: { value: null }, uAspect: { value: W / H }, uHaze: { value: new THREE.Color('#e8f2f4') } };
+  const uniforms = { uAtlas: { value: null }, uAspect: { value: W / H }, uHaze: { value: new THREE.Color('#2a0d48') } };
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: false, uniforms,
     vertexShader: `
@@ -194,8 +194,8 @@ export function createNotifications({ camera, coarse, reducedMotion }) {
       uniform sampler2D uAtlas; uniform vec3 uHaze; varying vec2 vUv; varying float vAlpha, vHover, vDepth;
       void main(){
         vec4 t = texture2D(uAtlas, vUv);
-        vec3 c = mix(t.rgb, uHaze, vDepth * 0.45);          // le card lontane si perdono nella foschia
-        float a = t.a * vAlpha * (1.0 - vDepth * 0.35);
+        vec3 c = mix(t.rgb, uHaze, vDepth * 0.18);          // le card lontane si perdono nella foschia
+        float a = t.a * vAlpha * (1.0 - vDepth * 0.15);
         if (a < 0.01) discard;
         gl_FragColor = vec4(c, a);
         #include <tonemapping_fragment>
@@ -220,7 +220,7 @@ export function createNotifications({ camera, coarse, reducedMotion }) {
   // Zona libera dal testo del capitolo (in NDC); su mobile solo la fascia alta
   function zone(shift, mobile) {
     if (mobile) return [lerp(-0.25, 0.25, rnd()), lerp(0.38, 0.8, rnd())];
-    if (shift < -0.05) return [lerp(0.3, 0.6, rnd()), lerp(-0.36, 0.74, rnd())];
+    if (shift < -0.05) return [lerp(0.3, 0.6, rnd()), lerp(-0.36, 0.6, rnd())];
     if (shift > 0.05) return [lerp(-0.6, -0.26, rnd()), lerp(-0.55, 0.7, rnd())];
     const side = rnd() < 0.5 ? -1 : 1;
     return [side * lerp(0.62, 0.7, rnd()), lerp(-0.6, 0.7, rnd())];

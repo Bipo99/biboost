@@ -1,3 +1,45 @@
+/* ── Tema vaporwave della home: testo chiaro sopra il tramonto ─────── */
+body:has(.home) { background: #0c031c; }
+.home {
+  --ice: #fff3fb;
+  --ice-dim: #e6cdee;
+  --ice-mute: #c3a6d2;
+  --line: rgba(255, 220, 245, 0.16);
+  --line-strong: rgba(255, 220, 245, 0.34);
+  --frost: #5ff4ff;
+  --peach: #ff6ac8;
+  --peach-wash: rgba(255, 106, 200, 0.16);
+  --glass: 22, 7, 46;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 18px 40px -16px rgba(255, 47, 168, 0.35);
+  color: var(--ice);
+  color-scheme: dark;
+}
+.home ::selection { background: #ff2fa8; color: #fff; }
+.home .btn:hover { background: rgba(255, 255, 255, 0.08); }
+.home .btn--solid { background: #fff3fb; border-color: #fff3fb; color: #1c0738; }
+.home .btn--solid:hover { background: #5ff4ff; border-color: #5ff4ff; color: #1c0738; }
+.home .btn--peach { background: #ff6ac8; border-color: #ff6ac8; color: #1c0738; font-weight: 500; box-shadow: 0 0 24px -4px rgba(255, 47, 168, 0.7); }
+.home .btn--peach:hover { background: #ff9ad9; border-color: #ff9ad9; color: #1c0738; }
+.home .hud-nav a.is-active { color: #1c0738; background: #fff3fb; }
+.home .input { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 220, 245, 0.3); color: var(--ice); }
+.home .input:focus { border-color: #5ff4ff; box-shadow: 0 0 0 3px rgba(95, 244, 255, 0.18); }
+.home select.input option { background: #1c0738; }
+.home .plan, .home .compare, .home .sheet, .home .demo {
+  background: rgba(22, 7, 46, 0.66) !important; border-color: rgba(255, 220, 245, 0.16) !important;
+  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+.home .plan.is-featured { border-color: rgba(255, 106, 200, 0.7) !important; box-shadow: 0 0 40px -12px rgba(255, 47, 168, 0.6); }
+.home .plan-tag { color: #1c0738; }
+.home .mesh-ic { background: rgba(22, 7, 46, 0.85); color: #5ff4ff; border-color: rgba(95, 244, 255, 0.45); box-shadow: 0 0 18px -6px rgba(95, 244, 255, 0.6); }
+.home .mesh-node.is-core .mesh-ic { background: #ff6ac8; color: #1c0738; border-color: #ff6ac8; box-shadow: 0 0 22px -4px rgba(255, 47, 168, 0.8); }
+.home .mesh-node:hover { background: rgba(255, 255, 255, 0.06); }
+.home .bar-track { background: rgba(255, 255, 255, 0.1); }
+.home .bar-track i { background: #8c78a0; }
+.home .bar-row.is-warm .bar-track i { background: #ff6ac8; box-shadow: 0 0 14px rgba(255, 47, 168, 0.7); }
+.home .display { text-shadow: 0 2px 24px rgba(12, 3, 28, 0.75); }
+.home .display em { text-shadow: 0 2px 22px rgba(12, 3, 28, 0.8), 0 0 30px rgba(255, 47, 168, 0.4); }
+.home .hud-bar span { background: linear-gradient(90deg, #5ff4ff, #ff6ac8); }
+
 /* ── Tema chiaro della home: ghiaccio al mattino ───────────────────── */
 html.is-dragging, html.is-dragging * { cursor: grabbing !important; user-select: none; }
 .home .ch, .home .ch-in { cursor: grab; }
@@ -5,7 +47,7 @@ html.is-dragging, html.is-dragging * { cursor: grabbing !important; user-select:
 
 /* ── Mondo e strati ─────────────────────────────────────────────── */
 .world { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100lvh; z-index: 0; }
-.world-fallback { position: fixed; inset: 0; z-index: 0; background: radial-gradient(60% 50% at 60% 40%, #ffffff 0%, #d7e9ec 75%); }
+.world-fallback { position: fixed; inset: 0; z-index: 0; background: linear-gradient(#0c031c 0%, #1c0740 40%, #41106b 62%, #ff2fa8 78%, #160530 79%, #0c031c 100%); }
 .vignette {
   position: fixed; inset: 0; z-index: 1; pointer-events: none;
   background:

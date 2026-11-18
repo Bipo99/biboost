@@ -76,8 +76,8 @@ const SHEET = [
 ];
 const ALLOC = [
   { k: 'Sviluppo tecnologico', v: 38, c: 'var(--frost)' },
-  { k: 'Team di lancio', v: 40, c: 'var(--deep)' },
-  { k: 'Infrastruttura', v: 12, c: '#7cc4d0' },
+  { k: 'Team di lancio', v: 40, c: '#ffe36e' },
+  { k: 'Infrastruttura', v: 12, c: '#a77bff' },
   { k: 'Marketing B2B', v: 10, c: 'var(--peach)' },
 ];
 
@@ -85,6 +85,8 @@ const AMB_NAMES = ['Maria', 'Giulia', 'Francesca', 'Sara', 'Chiara', 'Martina', 
 function hintFor(h, chapter) {
   if (!h) return chapter === 0 ? 'Trascina per ruotare · clicca per una notifica' : 'Trascina per ruotare · clicca per un like';
   if (h.kind === 'core') return 'La tua attività · al centro della rete';
+  if (h.kind === 'sun') return 'Il sole · la direzione è una sola: crescere';
+  if (h.kind === 'pedestal') return ['Starter · €99 al mese', 'Professional · €199 al mese', 'All-in-One · €599 al mese'][h.index];
   if (h.kind === 'card') return 'Clicca per mettere mi piace';
   if (h.kind === 'module') return ['Sito e blog', 'Social', 'Contenuti AI', 'Pubblicità e analytics'][h.index] + ' · un solo ecosistema';
   const name = AMB_NAMES[h.index % AMB_NAMES.length];
@@ -273,7 +275,7 @@ export default function Home() {
         {/* 05 PIANI */}
         <section ref={sec(5)} className="ch ch--center ch--tall" id="prezzi">
           <Reveal className="ch-in wide">
-            <h2 className="display h2 center">Tre reti. <em>Scegli la tua.</em></h2>
+            <h2 className="display h2 center">Tre piani. <em>Scegli il tuo.</em></h2>
             <div className="plans">
               {PLANS.map((p) => (
                 <article key={p.id} className={`plan ${p.featured ? 'is-featured' : ''}`}>
