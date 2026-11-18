@@ -29,7 +29,7 @@ const IC = { avatar: 0, store: 1, heart: 2, chat: 3, share: 4, at: 5, hash: 6, e
 export const CHAPTERS = [
   { id: 'hero', shift: -0.16, cam: [0, 0.3, 7.6], look: [0, 0.05, 0], fov: 40, w: { frac: 0, mods: 0, amb: 0.42, act: 0.3, links: 0.14, friends: 0, flows: 0, pulses: 0, tiers: 0, road: 0, glow: 0.8, fog: 0.02 } },
   { id: 'problema', shift: 0.2, cam: [4.2, 1.4, 8.4], look: [0, 0, 0], fov: 46, w: { frac: 1, mods: 1, amb: 0, act: 0, links: 0, friends: 0, flows: 0, pulses: 0, tiers: 0, road: 0, glow: 0.2, fog: 0.022 } },
-  { id: 'ecosistema', shift: -0.22, cam: [-4.6, 1.8, 7.0], look: [0.4, 0.1, 0], fov: 42, w: { frac: 0, mods: 1, amb: 0.25, act: 0, links: 0.12, friends: 0, flows: 0, pulses: 0, tiers: 0, road: 0, glow: 1.0, fog: 0.02 } },
+  { id: 'ecosistema', shift: -0.3, cam: [-5.0, 1.9, 8.0], look: [0.4, 0.1, 0], fov: 42, w: { frac: 0, mods: 1, amb: 0.25, act: 0, links: 0.12, friends: 0, flows: 0, pulses: 0, tiers: 0, road: 0, glow: 1.0, fog: 0.02 } },
   { id: 'ciclo', shift: 0.2, cam: [0.5, 6.4, 10.2], look: [0, 0, 0], fov: 48, w: { frac: 0, mods: 0.35, amb: 1, act: 0.5, links: 0.5, friends: 0.4, flows: 0.6, pulses: 0, tiers: 0, road: 0, glow: 1.0, fog: 0.018 } },
   { id: 'caso', shift: -0.2, cam: [7.6, 2.8, 13.2], look: [0, 0.3, 0], fov: 48, w: { frac: 0, mods: 0.25, amb: 1, act: 1, links: 1, friends: 1, flows: 1, pulses: 1, tiers: 0, road: 0, glow: 1.2, fog: 0.014 } },
   { id: 'prezzi', shift: 0, cam: [0, -5.0, 7.6], look: [0, -6.1, 0], fov: 42, w: { frac: 0, mods: 0.25, amb: 1, act: 1, links: 1, friends: 1, flows: 0.5, pulses: 0.4, tiers: 1, road: 0, glow: 0.9, fog: 0.018 } },

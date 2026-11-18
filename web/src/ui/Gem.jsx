@@ -1,24 +1,43 @@
-// Cristallo vettoriale leggero (per pagine senza WebGL)
+// Rete social vettoriale leggera (pagine senza WebGL): la tua attività al centro, i clienti attorno,
+// le connessioni che pulsano. Stesso linguaggio del mondo 3D della home.
+const NODES = [
+  [100, 28, '#f2a48c'], [158, 52, '#8cc9d3'], [176, 112, '#b7a6e0'], [144, 166, '#9fd7b4'],
+  [84, 178, '#f3cf8a'], [32, 146, '#9ab8e8'], [24, 84, '#e8a7c3'], [58, 40, '#8cc9d3'],
+];
+const FAR = [[186, 24], [196, 176], [12, 190], [6, 20], [120, 196], [196, 72]];
+
+function arc(x, y) {
+  // arco leggermente incurvato verso l'esterno
+  const mx = (100 + x) / 2, my = (100 + y) / 2;
+  const nx = mx - 100, ny = my - 100;
+  return `M100 100 Q${mx + nx * 0.25 - ny * 0.18} ${my + ny * 0.25 + nx * 0.18} ${x} ${y}`;
+}
+
 export function Gem({ className = 'gem' }) {
   return (
-    <svg className={className} viewBox="0 0 200 200" aria-hidden="true">
-      <defs>
-        <radialGradient id="gcore" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#ffd9cc" />
-          <stop offset="0.35" stopColor="#f19c82" />
-          <stop offset="1" stopColor="#f19c82" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="gface" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#e4f4f6" stopOpacity="0.22" />
-          <stop offset="1" stopColor="#8fd3de" stopOpacity="0.02" />
-        </linearGradient>
-      </defs>
-      <circle cx="100" cy="100" r="42" fill="url(#gcore)" />
-      <g fill="url(#gface)" stroke="#e4f4f6" strokeOpacity="0.45" strokeWidth="0.6">
-        <path d="M100 18 166 62 150 150 50 150 34 62Z" />
-        <path d="M100 18 128 92 166 62M100 18 72 92 34 62M72 92h56l22 58M72 92 50 150M128 92 100 182 72 92M50 150l50 32 50-32" fill="none" />
+    <svg className={`${className} net-art`} viewBox="0 0 200 200" aria-hidden="true">
+      <g className="net-spin">
+        {FAR.map(([x, y], i) => {
+          const [nx, ny] = NODES[(i * 3) % NODES.length];
+          return <line key={`f${i}`} x1={nx} y1={ny} x2={x} y2={y} stroke="#237683" strokeOpacity="0.18" strokeWidth="0.6" />;
+        })}
+        {NODES.map(([x, y], i) => (
+          <path key={`a${i}`} d={arc(x, y)} fill="none" stroke={i % 3 === 0 ? '#cf5d3b' : '#237683'} strokeOpacity={i % 3 === 0 ? 0.6 : 0.3} strokeWidth="0.8" className={i % 3 === 0 ? 'net-flow' : ''} />
+        ))}
+        {FAR.map(([x, y], i) => <circle key={`c${i}`} cx={x} cy={y} r="3" fill="#8cc9d3" opacity="0.55" />)}
+        {NODES.map(([x, y, c], i) => (
+          <g key={`n${i}`} transform={`translate(${x} ${y})`}>
+            {i % 3 === 0 && <circle r="11" fill="none" stroke="#cf5d3b" strokeWidth="1.2" opacity="0.7" />}
+            <circle r="8.5" fill={c} />
+            <circle cy="-2.2" r="2.6" fill="#fff" />
+            <path d="M-4.6 4.6a4.6 3.8 0 0 1 9.2 0" fill="#fff" />
+          </g>
+        ))}
       </g>
-      <circle cx="100" cy="100" r="86" fill="none" stroke="#8fd3de" strokeOpacity="0.12" strokeDasharray="2 6" />
+      <circle cx="100" cy="100" r="30" fill="#fff" fillOpacity="0.55" stroke="#237683" strokeOpacity="0.25" />
+      <circle cx="100" cy="100" r="19" fill="#cf5d3b" />
+      <path d="M90 93h20v4H90zM91.5 97.5h17v9h-17z" fill="#fff" />
+      <rect x="98" y="100.5" width="4" height="6" fill="#cf5d3b" />
     </svg>
   );
 }

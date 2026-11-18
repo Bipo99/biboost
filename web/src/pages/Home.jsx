@@ -18,10 +18,10 @@ const LABELS = ['Intro', 'Il problema', 'Ecosistema', 'Il ciclo', 'Caso studio',
 const DEMO_CHAPTER = 10;
 
 const MODULES = [
-  { k: '01', t: 'Passaparola strutturato', d: 'Link di referral tracciabili che trasformano i clienti fedeli in Ambassador remunerati. Il CAC scende da €100 a €20.' },
-  { k: '02', t: 'Brand Hub integrato', d: 'Sito, blog e social in un’unica piattaforma coerente. Un solo fornitore, una sola identità.' },
-  { k: '03', t: 'Contenuti AI-powered', d: 'Bozze modulari per web, blog e social, ottimizzate su ciò che gli Ambassador condividono davvero.' },
-  { k: '04', t: 'Community & gamification', d: 'Livelli, badge e micro-community che tengono vivo l’entusiasmo di chi ti consiglia.' },
+  { k: 'link', t: 'Passaparola strutturato', d: 'Link di referral tracciabili che trasformano i clienti fedeli in Ambassador remunerati. Il CAC scende da €100 a €20.' },
+  { k: 'hub', t: 'Brand Hub integrato', d: 'Sito, blog e social in un’unica piattaforma coerente. Un solo fornitore, una sola identità.' },
+  { k: 'spark', t: 'Contenuti AI-powered', d: 'Bozze modulari per web, blog e social, ottimizzate su ciò che gli Ambassador condividono davvero.' },
+  { k: 'people', t: 'Community & gamification', d: 'Livelli, badge e micro-community che tengono vivo l’entusiasmo di chi ti consiglia.' },
 ];
 
 const CYCLE = [
@@ -43,6 +43,40 @@ const PHASES = [
   { n: 'Fase 1', m: 'Mesi 1–9', t: 'MVP e validazione', d: 'Motore passaparola, dashboard, Brand Hub base, 10–20 clienti beta.', goal: 'Dati CAC vs LTV' },
   { n: 'Fase 2', m: 'Mesi 7–12', t: 'Integrazione e automazione', d: 'Contenuti modulari AI, community e gamification, servizi managed.', goal: 'Lancio All-in-One' },
   { n: 'Fase 3', m: 'Mesi 13–24', t: 'Scalabilità e marketplace', d: 'Marketplace creator, API enterprise, espansione a 4.000 clienti.', goal: 'ARR €7,2M' },
+];
+
+// Icone dei moduli: tratto unico 1.6, stesso linguaggio del mondo 3D
+const ICONS = {
+  link: <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" />,
+  hub: <><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M3.5 9h17M8 13.5h5M8 16.5h8" /></>,
+  spark: <path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9zM18.5 16l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z" />,
+  people: <><circle cx="9" cy="9" r="3" /><circle cx="16.5" cy="10" r="2.4" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7-2.6" /></>,
+};
+const Icon = ({ k }) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[k]}</svg>
+);
+
+// Caso studio: il flusso reale del mese (dati del PDF) e i tassi tra un passaggio e l'altro
+const FLOW = [
+  { v: 100, label: 'clienti fedeli invitati', rate: '40% condivide' },
+  { v: 40, label: 'Ambassador attivi', rate: '7,5 click a testa' },
+  { v: 300, label: 'click sui link', rate: '8,3% prenota e paga' },
+  { v: 25, label: 'nuovi clienti' },
+];
+
+const SHEET = [
+  ['Equity proposta', '15–20%'],
+  ['Valutazione pre-money', '€3–3,75M'],
+  ['Break-even', '14 mesi · 110 clienti'],
+  ['Rientro dell’investimento', '20 mesi · 290 clienti'],
+  ['ARR anno 3', '€3,1M su 1.000 clienti'],
+  ['Margine di contribuzione', '88%'],
+];
+const ALLOC = [
+  { k: 'Sviluppo tecnologico', v: 38, c: 'var(--frost)' },
+  { k: 'Team di lancio', v: 40, c: 'var(--deep)' },
+  { k: 'Infrastruttura', v: 12, c: '#7cc4d0' },
+  { k: 'Marketing B2B', v: 10, c: 'var(--peach)' },
 ];
 
 const AMB_NAMES = ['Maria', 'Giulia', 'Francesca', 'Sara', 'Chiara', 'Martina', 'Elena', 'Valentina', 'Alessia', 'Federica', 'Luca', 'Marco', 'Andrea', 'Davide'];
@@ -126,7 +160,7 @@ export default function Home() {
           <span className="hud-idx">{String(chapter).padStart(2, '0')}</span>
           <span className="hud-sep">/</span>
           <span>{String(CHAPTERS.length - 1).padStart(2, '0')}</span>
-          <span className="hud-label">{LABELS[chapter]}</span>
+          <Scramble key={chapter} className="hud-label" text={LABELS[chapter]} trigger="mount" duration={520} />
         </div>
         <div className="hud-bar"><span style={{ transform: `scaleX(${progress})` }} /></div>
         <div className={`mono hud-hint ${hover ? 'is-on' : ''}`}>{hintFor(hover, chapter)}</div>
@@ -136,7 +170,6 @@ export default function Home() {
         {/* 00 HERO */}
         <section ref={sec(0)} className="ch ch--hero" id="hero">
           <div className="ch-in">
-            <p className="mono eyebrow"><Scramble text="[ Ecosistema digitale per PMI ]" trigger="mount" delay={300} /></p>
             <h1 className="display">
               <span className="line"><span>Chi ti ama</span></span>
               <span className="line"><span>ti fa <em>crescere</em>.</span></span>
@@ -155,7 +188,6 @@ export default function Home() {
         {/* 01 PROBLEMA */}
         <section ref={sec(1)} className="ch ch--right" id="problema">
           <Reveal className="ch-in panel">
-            <p className="mono eyebrow"><Scramble text="[01] — Il problema" /></p>
             <h2 className="display h2">Il marketing delle PMI è <em>in frantumi</em>.</h2>
             <p>Un fornitore per il sito, uno per i social, uno per i contenuti, uno per la pubblicità. Costi che si sommano, messaggi che non si parlano, risultati impossibili da misurare.</p>
             <ul className="ticks">
@@ -169,24 +201,25 @@ export default function Home() {
         {/* 02 ECOSISTEMA */}
         <section ref={sec(2)} className="ch ch--left ch--tall" id="ecosistema">
           <Reveal className="ch-in">
-            <p className="mono eyebrow"><Scramble text="[02] — La soluzione" /></p>
             <h2 className="display h2">Un solo ecosistema.<br /><em>Tutto connesso.</em></h2>
-            <div className="modules">
-              {MODULES.map((m) => (
-                <article key={m.k} className="module">
-                  <span className="mono module-k">{m.k}</span>
-                  <h3>{m.t}</h3>
-                  <p>{m.d}</p>
-                </article>
+            <p className="lead-sm">Quattro strumenti che oggi compri da quattro fornitori diversi, collegati allo stesso cuore: i tuoi clienti.</p>
+            <ul className="mesh">
+              {MODULES.map((m, i) => (
+                <li key={m.k} className={`mesh-node ${i === 0 ? 'is-core' : ''}`}>
+                  <span className="mesh-ic"><Icon k={m.k} /></span>
+                  <div>
+                    <h3>{m.t}</h3>
+                    <p>{m.d}</p>
+                  </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </Reveal>
         </section>
 
         {/* 03 CICLO */}
         <section ref={sec(3)} className="ch ch--right ch--tall" id="ciclo">
           <Reveal className="ch-in">
-            <p className="mono eyebrow"><Scramble text="[03] — Il ciclo virtuoso" /></p>
             <h2 className="display h2">Il passaparola,<br /><em>finalmente misurabile</em>.</h2>
             <ol className="cycle">
               {CYCLE.map((c, i) => (
@@ -202,16 +235,23 @@ export default function Home() {
         {/* 04 CASO STUDIO */}
         <section ref={sec(4)} className="ch ch--left ch--tall" id="caso">
           <Reveal className="ch-in">
-            <p className="mono eyebrow"><Scramble text="[04] — Caso studio · Beauty Star Center" /></p>
             <h2 className="display h2">Un mese.<br /><em>Cento clienti fedeli.</em></h2>
             <p className="lead-sm">Voucher da €20 a chi consiglia, 15% di sconto a chi arriva. La ricompensa scatta solo al pagamento del primo trattamento.</p>
-            <div className="stats">
-              <div><strong><CountUp value={40} /></strong><span className="mono">Ambassador attivi</span></div>
-              <div><strong><CountUp value={300} /></strong><span className="mono">Click generati</span></div>
-              <div><strong><CountUp value={25} /></strong><span className="mono">Nuovi clienti</span></div>
-              <div className="is-warm"><strong><CountUp value={20} prefix="€" /></strong><span className="mono">CAC finale · −80%</span></div>
+            <ol className="flow" aria-label="Il mese di Beauty Star Center">
+              {FLOW.map((f, i) => (
+                <li key={f.label} className={i === FLOW.length - 1 ? 'is-warm' : ''}>
+                  <strong className="tabular"><CountUp value={f.v} /></strong>
+                  <span>{f.label}</span>
+                  {f.rate && <em className="flow-rate">{f.rate}</em>}
+                </li>
+              ))}
+            </ol>
+            <div className="compare" role="img" aria-label="Costo per nuovo cliente: 100 euro con la pubblicità tradizionale, 20 euro con Biboost">
+              <p className="compare-title">Quanto costa un nuovo cliente</p>
+              <div className="bar-row"><span>Pubblicità tradizionale</span><div className="bar-track"><i style={{ width: '100%' }} /></div><b className="tabular">€100</b></div>
+              <div className="bar-row is-warm"><span>Passaparola Biboost</span><div className="bar-track"><i style={{ width: '20%' }} /></div><b className="tabular">€20</b></div>
+              <p className="compare-note">Nel mese: €500 in crediti, spendibili solo nel salone, invece di €2.500 in pubblicità.</p>
             </div>
-            <p className="note mono">€500 in crediti interni contro €2.500 di pubblicità tradizionale.</p>
             <a className="btn btn--sm" href="/r/bsc/mariarossi78" target="_blank" rel="noreferrer">Apri il link di Maria ↗</a>
           </Reveal>
         </section>
@@ -219,7 +259,6 @@ export default function Home() {
         {/* 05 PIANI */}
         <section ref={sec(5)} className="ch ch--center ch--tall" id="prezzi">
           <Reveal className="ch-in wide">
-            <p className="mono eyebrow center"><Scramble text="[05] — Piani" /></p>
             <h2 className="display h2 center">Tre reti. <em>Scegli la tua.</em></h2>
             <div className="plans">
               {PLANS.map((p) => (
@@ -239,7 +278,6 @@ export default function Home() {
         {/* 06 ROADMAP */}
         <section ref={sec(6)} className="ch ch--left ch--tall" id="roadmap">
           <Reveal className="ch-in">
-            <p className="mono eyebrow"><Scramble text="[06] — Roadmap · 24 mesi" /></p>
             <h2 className="display h2">Tre tappe,<br /><em>una rete che cresce</em>.</h2>
             {webgl && <p className="lead-sm tunnel-hint">Continua a scorrere: entri nel tunnel e attraversi le tre fasi.</p>}
             <ol className={`phases ${webgl ? 'sr-only' : ''}`}>
@@ -263,14 +301,23 @@ export default function Home() {
         {/* 10 INVESTITORI + DEMO */}
         <section ref={sec(10)} className="ch ch--center ch--tall" id="investitori">
           <Reveal className="ch-in wide">
-            <p className="mono eyebrow center"><Scramble text="[07] — Per chi investe" /></p>
             <h2 className="display h2 center">Seed <em>€600–750K</em>.</h2>
-            <div className="kpis">
-              <div><strong>€3,1M</strong><span className="mono">ARR anno 3</span></div>
-              <div><strong>88%</strong><span className="mono">Margine di contribuzione</span></div>
-              <div><strong>14</strong><span className="mono">Mesi al break-even</span></div>
-              <div><strong>20</strong><span className="mono">Mesi al payback</span></div>
-              <div><strong>15–20%</strong><span className="mono">Equity proposta</span></div>
+            <p className="lead-sm center sheet-lead">Un SaaS ricorrente ad alto margine in un mercato di oltre 400.000 PMI italiane.</p>
+            <div className="sheet">
+              <dl className="sheet-rows">
+                {SHEET.map(([k, v]) => (
+                  <div key={k} className="sheet-row"><dt>{k}</dt><dd className="tabular">{v}</dd></div>
+                ))}
+              </dl>
+              <div className="alloc">
+                <p className="alloc-title">Come verranno usati i fondi</p>
+                <div className="alloc-bar" role="img" aria-label={ALLOC.map((a) => `${a.k} ${a.v}%`).join(', ')}>
+                  {ALLOC.map((a) => <i key={a.k} style={{ flexGrow: a.v, background: a.c }} />)}
+                </div>
+                <ul className="alloc-legend">
+                  {ALLOC.map((a) => <li key={a.k}><i style={{ background: a.c }} /><span>{a.k}</span><b className="tabular">{a.v}%</b></li>)}
+                </ul>
+              </div>
             </div>
             <div className="demo" id="demo">
               <div className="demo-copy">
@@ -281,10 +328,17 @@ export default function Home() {
               <DemoForm />
             </div>
           </Reveal>
-          <footer className="foot mono">
-            <span>© {new Date().getFullYear()} Biboost</span>
-            <span>Il passaparola, strutturato.</span>
-            <Link to="/accedi">Area PMI</Link>
+          <footer className="foot">
+            <div className="foot-brand">
+              <span className="foot-logo"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5 22 8l-3.8 12.5H5.8L2 8z" fill="none" stroke="currentColor" strokeWidth="1.2" /><circle cx="12" cy="12" r="2.6" fill="var(--peach)" /></svg>Biboost</span>
+              <p>Chi ti ama ti fa crescere. Il passaparola delle PMI, finalmente misurabile.</p>
+            </div>
+            <nav className="foot-cols" aria-label="Footer">
+              <div><h4>Prodotto</h4><a href="#ecosistema" onClick={go(2)}>Ecosistema</a><a href="#ciclo" onClick={go(3)}>Come funziona</a><a href="#prezzi" onClick={go(5)}>Piani</a></div>
+              <div><h4>Per le PMI</h4><Link to="/accedi">Accedi</Link><Link to="/registrati">Crea un account</Link><Link to="/accedi?demo=1">Prova la demo</Link></div>
+              <div><h4>Per chi investe</h4><a href="#roadmap" onClick={go(6)}>Roadmap</a><a href="#investitori" onClick={go(DEMO_CHAPTER)}>Il round</a><a href="#demo" onClick={go(DEMO_CHAPTER)}>Contattaci</a></div>
+            </nav>
+            <p className="foot-legal">© {new Date().getFullYear()} Biboost · Il passaparola, strutturato.</p>
           </footer>
         </section>
       </main>

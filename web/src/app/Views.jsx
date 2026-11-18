@@ -19,8 +19,8 @@ function Head({ k, title, children }) {
   return (
     <header className="view-head">
       <div>
-        <p className="mono view-k">{k}</p>
         <h1>{title}</h1>
+        <p className="view-sub">{k.replace(/^\[\s*|\s*\]$/g, '')}</p>
       </div>
       <div className="view-actions">{children}</div>
     </header>
@@ -44,15 +44,15 @@ function Chart({ series }) {
         onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setHover(Math.round(((e.clientX - r.left) / r.width) * (series.length - 1))); }}
         onMouseLeave={() => setHover(null)}>
         <defs>
-          <linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#8fd3de" stopOpacity="0.28" /><stop offset="1" stopColor="#8fd3de" stopOpacity="0" /></linearGradient>
+          <linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#237683" stopOpacity="0.18" /><stop offset="1" stopColor="#237683" stopOpacity="0" /></linearGradient>
         </defs>
         {[0.25, 0.5, 0.75].map((g) => <line key={g} x1={P} x2={W - P} y1={H * g} y2={H * g} stroke="rgba(196,232,238,.08)" />)}
         <path d={area} fill="url(#ga)" />
-        <path d={line} fill="none" stroke="#8fd3de" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+        <path d={line} fill="none" stroke="#237683" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
         {series.map((d, i) => d.conversions > 0 && (
-          <circle key={i} cx={x(i)} cy={y(d.clicks)} r={2.5 + d.conversions * 1.2} fill="#f19c82" opacity="0.9" />
+          <circle key={i} cx={x(i)} cy={y(d.clicks)} r={2.5 + d.conversions * 1.2} fill="#cf5d3b" opacity="0.9" />
         ))}
-        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={P} y2={H - P} stroke="rgba(228,244,246,.35)" vectorEffect="non-scaling-stroke" />}
+        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={P} y2={H - P} stroke="rgba(15,42,44,.3)" vectorEffect="non-scaling-stroke" />}
       </svg>
       <div className="chart-foot mono">
         <span>{dateIt(series[0].day)}</span>

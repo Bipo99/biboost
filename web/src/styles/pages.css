@@ -3,9 +3,10 @@
 .page::before {
   content: ''; position: fixed; inset: 0; z-index: -1;
   background:
-    radial-gradient(50% 40% at 78% 30%, rgba(241, 156, 130, 0.12), transparent 70%),
-    radial-gradient(60% 50% at 20% 80%, rgba(143, 211, 222, 0.09), transparent 70%),
-    var(--void);
+    radial-gradient(50% 40% at 78% 24%, rgba(241, 156, 130, 0.16), transparent 70%),
+    radial-gradient(60% 50% at 16% 86%, rgba(124, 196, 208, 0.18), transparent 70%),
+    radial-gradient(rgba(35, 118, 131, 0.14) 1px, transparent 1.4px) 0 0 / 28px 28px,
+    var(--mist);
 }
 .page-top { display: flex; justify-content: space-between; align-items: center; padding: 18px var(--gutter); }
 .brand-sm { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--mono); font-size: 12px; letter-spacing: 0.32em; font-weight: 500; }
@@ -13,7 +14,10 @@
 /* Auth */
 .auth { display: grid; grid-template-columns: 1.1fr 1fr; min-height: calc(100svh - 70px); }
 .auth-art { position: relative; display: grid; place-items: center; overflow: hidden; border-right: 1px solid var(--line); }
-.auth-art .gem { width: min(380px, 70%); aspect-ratio: 1; animation: spin 40s linear infinite; }
+.auth-art .gem { width: min(420px, 74%); aspect-ratio: 1; }
+.net-spin { transform-origin: 100px 100px; animation: spin 90s linear infinite; }
+.net-flow { stroke-dasharray: 3 5; animation: net-flow 1.6s linear infinite; }
+@keyframes net-flow { to { stroke-dashoffset: -16; } }
 .auth-art blockquote { position: absolute; left: var(--gutter); bottom: 48px; right: var(--gutter); margin: 0; font-family: var(--display); font-size: clamp(28px, 3vw, 44px); line-height: 1.05; }
 .auth-art blockquote em { color: var(--peach); }
 .auth-form { display: grid; align-content: center; padding: 48px var(--gutter); }
@@ -26,7 +30,7 @@
 
 /* Landing amico */
 .offer { display: grid; place-items: center; padding: 32px 16px 64px; }
-.offer-card { width: min(560px, 100%); border: 1px solid var(--line); border-radius: 8px; background: rgba(7, 18, 21, 0.78); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); overflow: hidden; }
+.offer-card { width: min(560px, 100%); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); background: rgba(var(--glass), 0.78); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); overflow: hidden; }
 .offer-head { padding: 36px 32px 28px; border-bottom: 1px solid var(--line); position: relative; }
 .offer-head .mono { color: var(--frost); }
 .offer-head h1 { font-family: var(--display); font-weight: 400; font-size: clamp(38px, 7vw, 56px); line-height: 1; margin: 14px 0 12px; }
@@ -43,11 +47,11 @@
 /* Portale ambassador */
 .amb { width: min(980px, 100%); margin: 0 auto; padding: 24px var(--gutter) 80px; display: grid; gap: 20px; }
 .amb-hero { display: grid; grid-template-columns: 1.4fr 1fr; gap: 20px; }
-.card { border: 1px solid var(--line); border-radius: 6px; background: rgba(7, 18, 21, 0.72); padding: 24px; }
+.card { border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.82); padding: 24px; box-shadow: var(--shadow); }
 .card h2, .card h3 { margin: 0; }
 .amb-hello { font-family: var(--display); font-weight: 400; font-size: clamp(40px, 6vw, 64px); line-height: 1; margin: 10px 0 8px !important; }
 .amb-hello em { color: var(--peach); }
-.balance { display: grid; align-content: space-between; gap: 10px; background: linear-gradient(160deg, rgba(241, 156, 130, 0.16), rgba(7, 18, 21, 0.8) 60%); border-color: rgba(241, 156, 130, 0.35); }
+.balance { display: grid; align-content: space-between; gap: 10px; background: linear-gradient(160deg, rgba(241, 156, 130, 0.22), rgba(255, 255, 255, 0.9) 62%); border-color: rgba(207, 93, 59, 0.35); }
 .balance strong { font-family: var(--display); font-weight: 400; font-size: 72px; line-height: 1; }
 .linkbox { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line-strong); border-radius: 999px; padding: 6px 6px 6px 16px; margin-top: 16px; }
 .linkbox code { flex: 1; font-family: var(--mono); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ice); }
