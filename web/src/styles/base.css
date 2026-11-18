@@ -1,0 +1,102 @@
+:root {
+  /* Palette: notte artica + ghiaccio + calore umano del passaparola */
+  --void: #04090b;
+  --abyss: #071215;
+  --deep: #0c1f22;
+  --teal: #12302f;
+  --line: rgba(196, 232, 238, 0.14);
+  --line-strong: rgba(196, 232, 238, 0.32);
+  --ice: #e4f4f6;
+  --ice-dim: #9fb9bd;
+  --ice-mute: #5f7a7e;
+  --frost: #8fd3de;
+  --peach: #f19c82;
+  --peach-soft: #ffc7b4;
+  --ok: #8fe0b0;
+  --warn: #f2c66d;
+  --bad: #f08b8b;
+
+  --display: 'Instrument Serif', 'Times New Roman', serif;
+  --sans: 'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
+
+  --gutter: clamp(16px, 4vw, 56px);
+  --radius: 4px;
+  --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--void);
+  color: var(--ice);
+  font-family: var(--sans);
+  font-weight: 300;
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+img, svg, canvas { display: block; max-width: 100%; }
+a { color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
+::selection { background: var(--peach); color: var(--void); }
+
+:focus-visible { outline: 1px solid var(--peach); outline-offset: 3px; }
+
+.mono {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* Bottoni */
+.btn {
+  --b: var(--line-strong);
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 44px; padding: 0 20px;
+  border: 1px solid var(--b); border-radius: 999px;
+  background: transparent; color: var(--ice);
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;
+  text-decoration: none; cursor: pointer;
+  transition: background 0.35s var(--ease), color 0.35s var(--ease), border-color 0.35s var(--ease);
+}
+.btn:hover { border-color: var(--ice); background: rgba(228, 244, 246, 0.06); }
+.btn--solid { background: var(--ice); color: var(--void); border-color: var(--ice); }
+.btn--solid:hover { background: var(--peach); border-color: var(--peach); color: var(--void); }
+.btn--peach { background: var(--peach); color: var(--void); border-color: var(--peach); }
+.btn--peach:hover { background: var(--peach-soft); border-color: var(--peach-soft); }
+.btn--sm { min-height: 34px; padding: 0 14px; font-size: 10px; }
+.btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+
+/* Campi */
+.field { display: grid; gap: 6px; }
+.field label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ice-dim); }
+.input {
+  width: 100%; min-height: 44px; padding: 10px 14px;
+  background: rgba(4, 9, 11, 0.55);
+  border: 1px solid var(--line-strong); border-radius: var(--radius);
+  color: var(--ice); font-weight: 400;
+  transition: border-color 0.25s;
+}
+.input:focus { outline: none; border-color: var(--frost); }
+textarea.input { min-height: 96px; resize: vertical; }
+select.input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--ice-dim) 50%), linear-gradient(135deg, var(--ice-dim) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 34px; }
+
+.error { color: var(--bad); font-size: 14px; }
+.success { color: var(--ok); font-size: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
