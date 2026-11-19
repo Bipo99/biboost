@@ -5,8 +5,10 @@
 //   con gli stessi dati, così nessuno vede le modifiche degli altri. Si cancella dopo SANDBOX_TTL_H ore.
 import crypto from 'node:crypto';
 import * as E from './engine.js';
+import { hashPassword } from './auth.js';
 
 export const DEMO_LOGIN = { email: 'demo@beautystar.it', password: 'demo1234' };
+export const DEMO_CUSTOMER = { name: 'Maria Rossi', email: 'maria@demo.it', password: 'demo1234' };
 export const SANDBOX_DOMAIN = 'sandbox.biboost.it';
 const TTL_H = Number(process.env.SANDBOX_TTL_H || 48);
 
@@ -26,7 +28,7 @@ export function seedBeautyStar(db, { kind, slug, email, password, mariaToken = n
 
   const biz = E.registerBusiness(db, { name: 'Beauty Star Center', email, password, sector: 'Centro estetico', plan: 'allinone' });
   db.prepare('UPDATE businesses SET slug = ?, demo_kind = ? WHERE id = ?').run(slug, kind, biz.id);
-  E.updateCampaign(db, biz.id, { reward_cents: 2000, discount_pct: 15, headline: 'Un’amica ti ha regalato il 15% sul primo trattamento' });
+  E.updateCampaign(db, biz.id, { reward_cents: 2000, discount_pct: 15, headline: 'Un’amica ti ha regalato il 15% sul primo trattamento', monthly_prize: 'Trattamento viso illuminante in omaggio' });
 
   const now = Date.now();
   const daysAgo = (d) => new Date(now - d * 86400e3 - rnd() * 86400e3 * 0.9);
@@ -74,7 +76,14 @@ export function seedBeautyStar(db, { kind, slug, email, password, mariaToken = n
 /** Demo pubblica: la cancella (a cascata) e la ricrea da zero */
 export function resetPublicDemo(db) {
   db.prepare('DELETE FROM businesses WHERE demo_kind = 1 OR email = ?').run(DEMO_LOGIN.email);
-  return seedBeautyStar(db, { kind: 1, slug: 'bsc', ...DEMO_LOGIN, mariaToken: 'demo-maria' });
+  const biz = seedBeautyStar(db, { kind: 1, slug: 'bsc', ...DEMO_LOGIN, mariaToken: 'demo-maria' });
+  // Account cliente demo (area /cliente): sopravvive ai reset, viene ricollegato a Maria e la password ripristinata
+  db.prepare(`INSERT INTO customers (name, email, password_hash) VALUES (?,?,?)
+    ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash, reset_hash = NULL, reset_exp = NULL`)
+    .run(DEMO_CUSTOMER.name, DEMO_CUSTOMER.email, hashPassword(DEMO_CUSTOMER.password));
+  const cid = db.prepare('SELECT id FROM customers WHERE email = ?').get(DEMO_CUSTOMER.email).id;
+  db.prepare("UPDATE ambassadors SET customer_id = ? WHERE token = 'demo-maria'").run(cid);
+  return biz;
 }
 
 export function ensurePublicDemo(db) {

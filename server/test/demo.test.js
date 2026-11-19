@@ -145,3 +145,18 @@ async function signup(call) {
   assert.equal(r.status, 201);
   return r;
 }
+
+test('demo pubblica: cliente demo Maria con classifica viva, reset ripetibile', async () => {
+  const { db, call, close } = await boot();
+  resetPublicDemo(db);
+  resetPublicDemo(db);
+  const login = await call('POST', '/cliente/login', { email: 'maria@demo.it', password: 'demo1234' });
+  assert.equal(login.status, 200);
+  const me = await call('GET', '/cliente/me', null, login.cookie);
+  assert.deepEqual(me.json.businesses.map((b) => b.slug), ['bsc']);
+  const board = await call('GET', '/cliente/board/bsc', null, login.cookie);
+  assert.equal(board.status, 200);
+  assert.equal(board.json.game.leaderboard.length, 10);
+  assert.ok(board.json.game.prize);
+  close();
+});

@@ -14,4 +14,4 @@ const db = openDb(dbPath);
 const biz = resetPublicDemo(db);
 const st = E.stats(db, biz.id);
 console.log(`Seed ok → ${st.ambassadors} ambassador, ${st.active_ambassadors} attivi, ${st.clicks} click, ${st.conversions} conversioni, CAC €${st.cac_cents / 100}`);
-console.log('Login demo: demo@beautystar.it / demo1234 · Link: /r/bsc/mariarossi78 · Portale: /a/demo-maria');
+console.log('Login demo: demo@beautystar.it / demo1234 · Link: /r/bsc/mariarossi78 · Portale: /a/demo-maria · Cliente: maria@demo.it / demo1234 (/cliente)');
