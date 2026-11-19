@@ -227,6 +227,13 @@ export function Ambassadors() {
   }
 
   const copy = (a) => navigator.clipboard?.writeText(`${location.origin}/r/${business.slug}/${a.code}`).then(() => notify('Link copiato'));
+  async function resetLink(a) {
+    try {
+      const { url } = await api.post(`/ambassadors/${a.id}/reset-link`);
+      await navigator.clipboard?.writeText(url).catch(() => {});
+      notify(`Link per la nuova password di ${a.name} copiato: mandalo al cliente (vale 2 ore)`);
+    } catch (err) { notify(err.message, 'bad'); }
+  }
 
   return (
     <>
@@ -260,7 +267,7 @@ export function Ambassadors() {
             <tbody>
               {list.map((a) => (
                 <tr key={a.id}>
-                  <td>{a.name}</td>
+                  <td>{a.name}{a.has_account ? <span className="acc-dot" title="Ha l’accesso all’area clienti">accesso</span> : null}</td>
                   <td><button className="code" onClick={() => copy(a)} title="Copia link">/{a.code}</button></td>
                   <td><span className={`lvl lvl--${a.level.toLowerCase()}`}>{a.level}</span></td>
                   <td className="num">{a.clicks}</td>
@@ -270,6 +277,7 @@ export function Ambassadors() {
                   <td className="row-act">
                     <a className="link mono" href={`/a/${a.token}`} target="_blank" rel="noreferrer">Portale</a>
                     {a.balance_cents > 0 && <button className="link mono" onClick={() => setRedeem({ a, amount: (a.balance_cents / 100).toString() })}>Usa credito</button>}
+                    {a.has_account ? <button className="link mono" onClick={() => resetLink(a)}>Link password</button> : null}
                   </td>
                 </tr>
               ))}
@@ -299,7 +307,7 @@ export function Campaign() {
     e.preventDefault();
     setSaving(true);
     try {
-      setData(await api.put('/campaign', { reward_cents: data.reward_cents, discount_pct: data.discount_pct, headline: data.headline }));
+      setData(await api.put('/campaign', { reward_cents: data.reward_cents, discount_pct: data.discount_pct, headline: data.headline, leaderboard_on: data.leaderboard_on ? 1 : 0, monthly_prize: data.monthly_prize || '' }));
       notify('Campagna aggiornata');
     } catch (err) { notify(err.message, 'bad'); } finally { setSaving(false); }
   }
@@ -327,6 +335,25 @@ export function Campaign() {
             <label htmlFor="c-head">Titolo della landing</label>
             <input id="c-head" className="input" maxLength={140} value={data.headline || ''} onChange={(e) => setData({ ...data, headline: e.target.value })} />
           </div>
+          <fieldset className="game-set">
+            <legend>Gioco per i clienti</legend>
+            <label className="switch">
+              <input type="checkbox" checked={Boolean(data.leaderboard_on)} onChange={(e) => setData({ ...data, leaderboard_on: e.target.checked ? 1 : 0 })} />
+              <span>Classifica del mese visibile ai tuoi ambassador <small>Mostra solo nome e iniziale del cognome</small></span>
+            </label>
+            <div className="field">
+              <label htmlFor="c-prize">Premio per il primo del mese</label>
+              <input id="c-prize" className="input" maxLength={120} placeholder="Es. trattamento viso in omaggio" value={data.monthly_prize || ''} onChange={(e) => setData({ ...data, monthly_prize: e.target.value })} />
+            </div>
+            <div className="field">
+              <span className="label-like">Link d’iscrizione per i tuoi clienti</span>
+              <div className="linkbox linkbox--sm">
+                <code>{`${location.host}/cliente/registrati?join=${business.slug}`}</code>
+                <button type="button" className="btn btn--sm" onClick={() => navigator.clipboard?.writeText(`${location.origin}/cliente/registrati?join=${business.slug}`).then(() => notify('Link d’iscrizione copiato'))}>Copia</button>
+              </div>
+              <small className="hint">Mettilo in un QR alla cassa o mandalo su WhatsApp: chi si iscrive diventa ambassador e ha il suo tabellone.</small>
+            </div>
+          </fieldset>
           <div className="rule"><span className="mono">Regola</span> La ricompensa scatta solo al pagamento del primo servizio del cliente acquisito.</div>
           <button className="btn btn--peach" disabled={saving}>{saving ? 'Salvataggio…' : 'Salva campagna'}</button>
         </div>

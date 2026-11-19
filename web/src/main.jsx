@@ -20,6 +20,7 @@ const Home = lazy(() => import('./pages/Home.jsx'));
 
 // Le pagine si caricano solo quando servono (la home resta leggera)
 const pages = import.meta.glob('./pages/{Auth,Referral,Ambassador,Demo,Admin}.jsx');
+const cliente = () => import('./pages/Cliente.jsx');
 const apps = import.meta.glob('./app/App.jsx');
 const page = (loader) => (loader ? lazy(loader) : null);
 
@@ -29,6 +30,10 @@ const Ambassador = page(pages['./pages/Ambassador.jsx']);
 const Demo = page(pages['./pages/Demo.jsx']);
 const Admin = page(pages['./pages/Admin.jsx']);
 const Dashboard = page(apps['./app/App.jsx']);
+const ClienteAuth = lazy(() => cliente().then((m) => ({ default: m.ClienteAuth })));
+const ClienteReset = lazy(() => cliente().then((m) => ({ default: m.ClienteReset })));
+const ClienteHome = lazy(() => cliente().then((m) => ({ default: m.ClienteHome })));
+const ClienteBoard = lazy(() => cliente().then((m) => ({ default: m.ClienteBoard })));
 
 function NotFound() {
   usePageMeta({ title: 'Pagina non trovata', noindex: true });
@@ -72,6 +77,11 @@ createRoot(document.getElementById('root')).render(
           <Route path="/admin" element={el(Admin)} />
           <Route path="/r/:slug/:code" element={el(Referral)} />
           <Route path="/a/:token" element={el(Ambassador)} />
+          <Route path="/cliente" element={<ClienteHome />} />
+          <Route path="/cliente/accedi" element={<ClienteAuth mode="login" />} />
+          <Route path="/cliente/registrati" element={<ClienteAuth mode="register" />} />
+          <Route path="/cliente/reset" element={<ClienteReset />} />
+          <Route path="/cliente/:slug" element={<ClienteBoard />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>

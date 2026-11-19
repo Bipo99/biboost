@@ -285,7 +285,7 @@ body:has(.home) { background: var(--navy); }
 
 /* ── Footer ──────────────────────────────────────────────────────── */
 .foot { padding-bottom: 32px; }
-.foot-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; padding: 0 var(--pad); margin-bottom: clamp(56px, 8vw, 110px); }
+.foot-cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; padding: 0 var(--pad); margin-bottom: clamp(56px, 8vw, 110px); }
 .foot h4 { font-family: var(--cond); font-weight: 600; font-size: 15px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fruit); margin: 0 0 14px; }
 .foot-cols a { display: block; color: var(--snow); font-size: 17px; padding: 4px 0; opacity: 0.85; }
 .foot-cols a:hover { opacity: 1; color: var(--fruit); }

@@ -197,3 +197,14 @@
 .img-del { position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: #13254a; color: #f5f7fb; font-size: 15px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity 0.2s; }
 .img-grid li:hover .img-del, .img-del:focus-visible { opacity: 1; }
 @media (hover: none) { .img-del { opacity: 1; } }
+
+/* Gioco per i clienti (Campagna) e indicatore accesso (Ambassador) */
+.acc-dot { margin-left: 8px; font-family: var(--mono); font-weight: 600; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ok); border: 1px solid rgba(47, 138, 91, 0.35); border-radius: 999px; padding: 1px 7px; vertical-align: 1px; }
+.game-set { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin: 0; display: grid; gap: 16px; min-width: 0; }
+.game-set legend { padding: 0 6px; font-family: var(--mono); font-weight: 600; font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ice-dim); }
+.switch { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; font-size: 15px; }
+.switch input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--peach); flex: none; }
+.switch small { display: block; color: var(--ice-mute); font-size: 13px; }
+.label-like { font-family: var(--mono); font-weight: 600; font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ice-dim); }
+.linkbox--sm { margin-top: 0; }
+.game-set .hint { margin: 0; color: var(--ice-mute); }

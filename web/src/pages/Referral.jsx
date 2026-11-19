@@ -11,7 +11,7 @@ export default function Referral() {
   const { slug, code } = useParams();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState(null); // dati inviati: precompilano l'iscrizione all'area clienti
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
   const loaded = useRef(false);
@@ -27,8 +27,9 @@ export default function Referral() {
     setBusy(true);
     setFormError('');
     try {
-      await api.post(`/r/${encodeURIComponent(slug)}/${encodeURIComponent(code)}/lead`, Object.fromEntries(new FormData(e.currentTarget)));
-      setSent(true);
+      const fields = Object.fromEntries(new FormData(e.currentTarget));
+      await api.post(`/r/${encodeURIComponent(slug)}/${encodeURIComponent(code)}/lead`, fields);
+      setSent(fields);
     } catch (err) {
       setFormError(err.message);
     } finally {
@@ -83,6 +84,10 @@ export default function Referral() {
             
             <h2>A presto!</h2>
             <p style={{ color: 'var(--ice-dim)' }}>{data.business.name} ti contatterà per fissare l’appuntamento. {data.ambassador.first_name} riceverà un grazie quando verrai.</p>
+            <div className="join-cta">
+              <p><b>Ti è piaciuto il regalo?</b> Diventa ambassador anche tu: guadagni credito da {data.business.name} per ogni amico che porti, sali di livello e scali la classifica.</p>
+              <Link className="btn btn--peach" to={`/cliente/registrati?${new URLSearchParams({ join: data.business.slug, name: sent.name || '', email: sent.email || '' })}`}>Diventa ambassador</Link>
+            </div>
           </div>
         )}
       </main>

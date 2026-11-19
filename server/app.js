@@ -334,7 +334,7 @@ export function createApp({ dbPath = ':memory:', db = openDb(dbPath), limits = t
 
   // ── SEO: robots e sitemap ────────────────────────────────
   app.get('/robots.txt', (req, res) => {
-    res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /app\nDisallow: /admin\nDisallow: /demo\nDisallow: /r/\nDisallow: /a/\nDisallow: /api/\n\nSitemap: ${baseUrl(req)}/sitemap.xml\n`);
+    res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /app\nDisallow: /admin\nDisallow: /demo\nDisallow: /r/\nDisallow: /a/\nDisallow: /cliente\nDisallow: /api/\n\nSitemap: ${baseUrl(req)}/sitemap.xml\n`);
   });
   app.get('/sitemap.xml', (req, res) => {
     const day = new Date().toISOString().slice(0, 10);
@@ -358,8 +358,8 @@ export function createApp({ dbPath = ':memory:', db = openDb(dbPath), limits = t
       return shellCache.html;
     };
     // Pagine dell'app (SPA). Tutto il resto riceve la pagina 404 con stato 404, non un falso 200.
-    const ROUTES = [/^\/$/, /^\/accedi$/, /^\/registrati$/, /^\/demo$/, /^\/admin$/, /^\/app(\/.*)?$/, /^\/r\/[^/]+\/[^/]+$/, /^\/a\/[^/]+$/];
-    const PRIVATE = /^\/(app|admin|demo|r|a|accedi|registrati)(\/|$)/;
+    const ROUTES = [/^\/$/, /^\/accedi$/, /^\/registrati$/, /^\/demo$/, /^\/admin$/, /^\/app(\/.*)?$/, /^\/r\/[^/]+\/[^/]+$/, /^\/a\/[^/]+$/, /^\/cliente(\/[^/]+)?$/];
+    const PRIVATE = /^\/(app|admin|demo|r|a|accedi|registrati|cliente)(\/|$)/;
     app.get('*', (req, res) => {
       const known = ROUTES.some((r) => r.test(req.path));
       const html = getShell().replaceAll('__SITE_URL__', baseUrl(req));

@@ -160,3 +160,13 @@ test('pubblico: GET /join/:slug mostra nome PMI e offerta', async () => {
   assert.equal((await call('GET', '/join/zzz')).status, 404);
   close();
 });
+
+test('titolare: elenco ambassador indica chi ha l’accesso', async () => {
+  const { db, call, biz, close } = await boot();
+  const amb = E.createAmbassador(db, biz.id, { name: 'Giulia' });
+  E.createAmbassador(db, biz.id, { name: 'Senza' });
+  await call('POST', '/cliente/register', { ...REG, token: amb.token });
+  const list = E.listAmbassadors(db, biz.id);
+  assert.deepEqual(list.map((a) => [a.name, a.has_account]).sort(), [['Giulia', 1], ['Senza', 0]]);
+  close();
+});

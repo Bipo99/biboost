@@ -129,6 +129,7 @@ export function redeem(db, businessId, ambassadorId, amountCents, note = 'Credit
 
 const AMB_STATS = `
   SELECT a.id, a.name, a.email, a.phone, a.code, a.token, a.created_at,
+    (a.customer_id IS NOT NULL) AS has_account,
     (SELECT COUNT(*) FROM clicks c WHERE c.ambassador_id = a.id) AS clicks,
     (SELECT COUNT(*) FROM leads l WHERE l.ambassador_id = a.id) AS leads,
     (SELECT COUNT(*) FROM leads l WHERE l.ambassador_id = a.id AND l.status = 'converted') AS conversions,

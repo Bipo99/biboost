@@ -230,6 +230,7 @@ export default function Home() {
           <Link to="/accedi" tabIndex={menu ? 0 : -1}>Accedi</Link>
           <Link to="/registrati" tabIndex={menu ? 0 : -1}>Crea un account</Link>
           <Link to="/demo" tabIndex={menu ? 0 : -1}>Prova la demo</Link>
+          <Link to="/cliente/accedi" tabIndex={menu ? 0 : -1}>Area clienti</Link>
         </div>
       </nav>
 
@@ -402,6 +403,7 @@ export default function Home() {
           <nav className="foot-cols" aria-label="Footer">
             <div><h4>Prodotto</h4><a href="#ecosistema" onClick={go('ecosistema')}>Ecosistema</a><a href="#ciclo" onClick={go('ciclo')}>Come funziona</a><a href="#piani" onClick={go('piani')}>Piani</a></div>
             <div><h4>Per le PMI</h4><Link to="/accedi">Accedi</Link><Link to="/registrati">Crea un account</Link><Link to="/demo">Prova la demo</Link></div>
+            <div><h4>Per i clienti</h4><Link to="/cliente/accedi">Area clienti</Link><Link to="/cliente/registrati">Iscriviti</Link></div>
             <div><h4>Per chi investe</h4><a href="#roadmap" onClick={go('roadmap')}>Roadmap</a><a href="#investitori" onClick={go('investitori')}>Il round</a><a href="#demo" onClick={go('demo')}>Contattaci</a></div>
           </nav>
           <Giant outline as="p" className="foot-word">BIBOOST</Giant>
