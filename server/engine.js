@@ -3,6 +3,7 @@ import { tx } from './db.js';
 import { hashPassword, randomToken } from './auth.js';
 import { HttpError, slugify } from './util.js';
 import { levelFor, badgesFor } from './levels.js';
+import { gameFor } from './game.js';
 
 const DEDUP_MS = 30 * 60 * 1000;
 const iso = (d = new Date()) => new Date(d).toISOString();
@@ -30,10 +31,12 @@ export function activeCampaign(db, businessId) {
   return db.prepare('SELECT * FROM campaigns WHERE business_id = ? AND active = 1 ORDER BY id LIMIT 1').get(businessId);
 }
 
-export function updateCampaign(db, businessId, { reward_cents, discount_pct, headline }) {
+export function updateCampaign(db, businessId, { reward_cents, discount_pct, headline, leaderboard_on = null, monthly_prize }) {
   const c = activeCampaign(db, businessId);
-  db.prepare('UPDATE campaigns SET reward_cents = ?, discount_pct = ?, headline = COALESCE(?, headline) WHERE id = ?')
-    .run(reward_cents, discount_pct, headline, c.id);
+  db.prepare('UPDATE campaigns SET reward_cents = ?, discount_pct = ?, headline = COALESCE(?, headline), leaderboard_on = COALESCE(?, leaderboard_on) WHERE id = ?')
+    .run(reward_cents, discount_pct, headline, leaderboard_on === null ? null : (leaderboard_on ? 1 : 0), c.id);
+  // undefined = campo non inviato (resta com'è) · null/'' = svuota
+  if (monthly_prize !== undefined) db.prepare('UPDATE campaigns SET monthly_prize = ? WHERE id = ?').run(monthly_prize || null, c.id);
   return activeCampaign(db, businessId);
 }
 
@@ -188,19 +191,28 @@ export function stats(db, businessId, now = new Date()) {
 }
 
 export function ambassadorPortal(db, token) {
-  const a = db.prepare(`${AMB_STATS} WHERE a.token = ?`).get(String(token));
+  const row = db.prepare('SELECT id, customer_id FROM ambassadors WHERE token = ?').get(String(token));
+  if (!row) throw new HttpError(404, 'Profilo non trovato');
+  return { ...board(db, row.id), has_account: Boolean(row.customer_id) };
+}
+
+/** Tabellone dell'ambassador: portale + gamification. Usato dal link con token e dall'area clienti. */
+export function board(db, ambassadorId, now = new Date()) {
+  const a = db.prepare(`${AMB_STATS} WHERE a.id = ?`).get(ambassadorId);
   if (!a) throw new HttpError(404, 'Profilo non trovato');
   const b = db.prepare('SELECT id, name, slug, sector FROM businesses WHERE id = (SELECT business_id FROM ambassadors WHERE id = ?)').get(a.id);
   const campaign = activeCampaign(db, b.id);
   const txs = db.prepare('SELECT amount_cents, note, created_at FROM wallet_tx WHERE ambassador_id = ? ORDER BY created_at DESC, id DESC LIMIT 50').all(a.id);
-  const { token: _t, ...pub } = a;
+  const game = gameFor(db, a.id, now);
+  const { token: _t, email: _e, phone: _p, ...pub } = a;
   return {
     ambassador: pub,
-    business: b,
+    business: { name: b.name, slug: b.slug, sector: b.sector },
     campaign: { reward_cents: campaign.reward_cents, discount_pct: campaign.discount_pct },
     link_path: `/r/${b.slug}/${a.code}`,
     level: levelFor(a.conversions),
-    badges: badgesFor(a),
+    badges: badgesFor({ ...a, podium: game.rank !== null && game.rank <= 3 }),
+    game,
     transactions: txs,
   };
 }

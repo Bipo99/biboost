@@ -136,7 +136,10 @@ export function createApp({ dbPath = ':memory:', db = openDb(dbPath), limits = t
       reward_cents: { type: 'int', required: true, min: 0, max: 100000, label: 'Ricompensa' },
       discount_pct: { type: 'int', required: true, min: 0, max: 90, label: 'Sconto' },
       headline: { max: 140 },
+      leaderboard_on: { type: 'int', min: 0, max: 1 },
+      monthly_prize: { max: 120 },
     });
+    if (!('monthly_prize' in (req.body || {}))) delete d.monthly_prize;
     res.json(E.updateCampaign(db, req.business.id, d));
   }));
 
@@ -235,6 +238,7 @@ export function createApp({ dbPath = ':memory:', db = openDb(dbPath), limits = t
   }));
   api.post('/cliente/logout', (req, res) => { clearCustomerCookie(res); res.json({ ok: true }); });
   api.get('/cliente/me', customer, (req, res) => res.json(C.customerOverview(db, req.customer.id)));
+  api.get('/cliente/board/:slug', customer, wrap((req, res) => res.json(E.board(db, C.ambassadorFor(db, req.customer.id, req.params.slug).id))));
   api.post('/cliente/join', customer, wrap((req, res) => {
     const d = pick(req.body, { slug: { required: true, max: 80 } });
     C.joinBusiness(db, req.customer.id, d.slug);
