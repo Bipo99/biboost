@@ -1,0 +1,111 @@
+// Account dei clienti delle PMI (area /cliente): un account può essere ambassador di più attività.
+// Regola di sicurezza: un account si collega a un ambassador esistente SOLO con il token segreto, mai per email.
+import crypto from 'node:crypto';
+import { tx } from './db.js';
+import { hashPassword, verifyPassword, randomToken } from './auth.js';
+import { HttpError } from './util.js';
+import { createAmbassador } from './engine.js';
+import { levelFor } from './levels.js';
+
+const RESET_MS = 2 * 60 * 60 * 1000;
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
+const pub = (c) => ({ id: c.id, name: c.name, email: c.email });
+
+function claimable(db, token, customerId) {
+  const amb = db.prepare('SELECT id, business_id, customer_id FROM ambassadors WHERE token = ?').get(String(token));
+  if (!amb) throw new HttpError(404, 'Link personale non valido');
+  if (amb.customer_id && amb.customer_id !== customerId) throw new HttpError(409, 'Questo profilo è già collegato a un altro account');
+  return amb;
+}
+
+function linkAmbassador(db, customerId, amb) {
+  if (amb.customer_id === customerId) return;
+  const other = db.prepare('SELECT id FROM ambassadors WHERE business_id = ? AND customer_id = ?').get(amb.business_id, customerId);
+  if (other) throw new HttpError(409, 'Sei già ambassador di questa attività con un altro profilo');
+  db.prepare('UPDATE ambassadors SET customer_id = ? WHERE id = ?').run(customerId, amb.id);
+}
+
+export function registerCustomer(db, { name, email, password, token = null, join = null }) {
+  return tx(db, () => {
+    const mail = String(email).toLowerCase();
+    if (db.prepare('SELECT 1 FROM customers WHERE email = ?').get(mail)) throw new HttpError(409, 'Email già registrata: accedi');
+    if (token) claimable(db, token, null); // verifica prima di creare l'account
+    const { lastInsertRowid } = db.prepare('INSERT INTO customers (name, email, password_hash) VALUES (?,?,?)')
+      .run(name, mail, hashPassword(password));
+    const id = Number(lastInsertRowid);
+    if (token) linkAmbassador(db, id, claimable(db, token, id));
+    if (join) joinBusiness(db, id, join);
+    return pub(db.prepare('SELECT * FROM customers WHERE id = ?').get(id));
+  });
+}
+
+export function loginCustomer(db, { email, password }) {
+  const row = db.prepare('SELECT * FROM customers WHERE email = ?').get(String(email).toLowerCase());
+  if (!row || !verifyPassword(password, row.password_hash)) throw new HttpError(401, 'Email o password errati');
+  return pub(row);
+}
+
+export function claimToken(db, customerId, token) {
+  return tx(db, () => {
+    const amb = claimable(db, token, customerId);
+    linkAmbassador(db, customerId, amb);
+    return { ok: true, slug: db.prepare('SELECT slug FROM businesses WHERE id = ?').get(amb.business_id).slug };
+  });
+}
+
+export function joinBusiness(db, customerId, slug) {
+  const biz = db.prepare('SELECT id FROM businesses WHERE slug = ?').get(String(slug).toLowerCase());
+  if (!biz) throw new HttpError(404, 'Attività non trovata');
+  const have = db.prepare('SELECT * FROM ambassadors WHERE business_id = ? AND customer_id = ?').get(biz.id, customerId);
+  if (have) return have;
+  const c = db.prepare('SELECT name, email FROM customers WHERE id = ?').get(customerId);
+  const amb = createAmbassador(db, biz.id, { name: c.name, email: c.email });
+  db.prepare('UPDATE ambassadors SET customer_id = ? WHERE id = ?').run(customerId, amb.id);
+  return { ...amb, customer_id: customerId };
+}
+
+export function ambassadorFor(db, customerId, slug) {
+  const amb = db.prepare(`
+    SELECT a.* FROM ambassadors a JOIN businesses b ON b.id = a.business_id
+    WHERE a.customer_id = ? AND b.slug = ?`).get(customerId, String(slug).toLowerCase());
+  if (!amb) throw new HttpError(404, 'Non sei ambassador di questa attività');
+  return amb;
+}
+
+export function customerOverview(db, customerId) {
+  const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(customerId);
+  const businesses = db.prepare(`
+    SELECT b.slug, b.name, b.sector,
+      (SELECT COUNT(*) FROM leads l WHERE l.ambassador_id = a.id AND l.status = 'converted') AS conversions,
+      (SELECT COALESCE(SUM(amount_cents),0) FROM wallet_tx w WHERE w.ambassador_id = a.id) AS balance_cents
+    FROM ambassadors a JOIN businesses b ON b.id = a.business_id
+    WHERE a.customer_id = ? ORDER BY a.created_at`).all(customerId)
+    .map((b) => ({ ...b, level: levelFor(b.conversions).name }));
+  return { customer: pub(c), businesses };
+}
+
+/** Avvia il recupero password. Ritorna null se l'email non esiste (la rotta risponde comunque uguale). */
+export function startReset(db, email) {
+  const c = db.prepare('SELECT * FROM customers WHERE email = ?').get(String(email).toLowerCase());
+  if (!c) return null;
+  const token = randomToken(24);
+  db.prepare('UPDATE customers SET reset_hash = ?, reset_exp = ? WHERE id = ?')
+    .run(sha(token), new Date(Date.now() + RESET_MS).toISOString(), c.id);
+  return { customer: pub(c), token };
+}
+
+export function finishReset(db, token, password) {
+  const c = db.prepare('SELECT * FROM customers WHERE reset_hash = ?').get(sha(token));
+  if (!c || !c.reset_exp || c.reset_exp < new Date().toISOString()) throw new HttpError(400, 'Link scaduto o già usato: richiedine uno nuovo');
+  db.prepare('UPDATE customers SET password_hash = ?, reset_hash = NULL, reset_exp = NULL WHERE id = ?').run(hashPassword(password), c.id);
+  return pub(c);
+}
+
+/** Il titolare genera un link di reset per un suo ambassador che ha un account. */
+export function resetLinkFor(db, businessId, ambassadorId) {
+  const row = db.prepare(`
+    SELECT c.email FROM ambassadors a JOIN customers c ON c.id = a.customer_id
+    WHERE a.id = ? AND a.business_id = ?`).get(ambassadorId, businessId);
+  if (!row) throw new HttpError(404, 'Questo ambassador non ha ancora un account');
+  return startReset(db, row.email).token;
+}

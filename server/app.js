@@ -7,7 +7,9 @@ import { openDb } from './db.js';
 import {
   verifyPassword, setSessionCookie, clearSessionCookie, requireBusiness, ipHash,
   checkAdminPassword, setAdminCookie, clearAdminCookie, requireAdmin,
+  setCustomerCookie, clearCustomerCookie, requireCustomer,
 } from './auth.js';
+import * as C from './customers.js';
 import { createSandbox, sandboxExpiry, resetPublicDemo, SANDBOX_DOMAIN } from './demo.js';
 import { sendLater, mails, mailConfigured } from './mailer.js';
 import * as B from './billing.js';
@@ -147,6 +149,10 @@ export function createApp({ dbPath = ':memory:', db = openDb(dbPath), limits = t
     });
     res.status(201).json(E.createAmbassador(db, req.business.id, d));
   }));
+  api.post('/ambassadors/:id/reset-link', auth, wrap((req, res) => {
+    const t = C.resetLinkFor(db, req.business.id, Number(req.params.id));
+    res.json({ url: `${baseUrl(req)}/cliente/reset?t=${encodeURIComponent(t)}` });
+  }));
   api.post('/ambassadors/:id/redeem', auth, wrap((req, res) => {
     const d = pick(req.body, { amount_cents: { type: 'int', required: true, min: 1, label: 'Importo' } });
     res.json(E.redeem(db, req.business.id, Number(req.params.id), d.amount_cents));
@@ -199,6 +205,57 @@ export function createApp({ dbPath = ':memory:', db = openDb(dbPath), limits = t
 
   // ── Portale ambassador ───────────────────────────────────
   api.get('/ambassador/:token', wrap((req, res) => res.json(E.ambassadorPortal(db, req.params.token))));
+
+  // ── Area clienti (ambassador con account) ──────────────
+  const customer = requireCustomer(db);
+  const pw = { required: true, min: 8, max: 128, label: 'Password' };
+  api.get('/join/:slug', wrap((req, res) => {
+    const b = db.prepare('SELECT id, name, slug, sector FROM businesses WHERE slug = ?').get(String(req.params.slug).toLowerCase());
+    if (!b) throw new HttpError(404, 'Attività non trovata');
+    const c = E.activeCampaign(db, b.id);
+    res.json({ business: { name: b.name, slug: b.slug, sector: b.sector }, campaign: { reward_cents: c?.reward_cents ?? 0, discount_pct: c?.discount_pct ?? 0, monthly_prize: c?.monthly_prize ?? null } });
+  }));
+  api.post('/cliente/register', authLimit, wrap((req, res) => {
+    const d = pick(req.body, {
+      name: { required: true, max: 80, label: 'Nome' },
+      email: { required: true, email: true, lower: true, max: 120 },
+      password: pw,
+      token: { max: 64 },
+      join: { max: 80 },
+    });
+    const c = C.registerCustomer(db, d);
+    setCustomerCookie(res, c.id);
+    res.status(201).json({ customer: c });
+  }));
+  api.post('/cliente/login', authLimit, wrap((req, res) => {
+    const d = pick(req.body, { email: { required: true, lower: true }, password: { required: true } });
+    const c = C.loginCustomer(db, d);
+    setCustomerCookie(res, c.id);
+    res.json({ customer: c });
+  }));
+  api.post('/cliente/logout', (req, res) => { clearCustomerCookie(res); res.json({ ok: true }); });
+  api.get('/cliente/me', customer, (req, res) => res.json(C.customerOverview(db, req.customer.id)));
+  api.post('/cliente/join', customer, wrap((req, res) => {
+    const d = pick(req.body, { slug: { required: true, max: 80 } });
+    C.joinBusiness(db, req.customer.id, d.slug);
+    res.json({ ok: true, slug: d.slug.toLowerCase() });
+  }));
+  api.post('/cliente/claim', customer, wrap((req, res) => {
+    const d = pick(req.body, { token: { required: true, max: 64 } });
+    res.json(C.claimToken(db, req.customer.id, d.token));
+  }));
+  api.post('/cliente/forgot', authLimit, wrap((req, res) => {
+    const d = pick(req.body, { email: { required: true, lower: true, max: 120 } });
+    const r = C.startReset(db, d.email);
+    if (r) sendLater(mails.customerReset(r.customer, `${baseUrl(req)}/cliente/reset?t=${encodeURIComponent(r.token)}`));
+    res.json({ ok: true });
+  }));
+  api.post('/cliente/reset', authLimit, wrap((req, res) => {
+    const d = pick(req.body, { t: { required: true, max: 80 }, password: pw });
+    const c = C.finishReset(db, d.t, d.password);
+    setCustomerCookie(res, c.id);
+    res.json({ customer: c });
+  }));
 
   // ── Richiesta demo dal sito ──────────────────────────────
   api.post('/demo-requests', formLimit, wrap((req, res) => {

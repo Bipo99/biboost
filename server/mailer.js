@@ -63,6 +63,11 @@ export const mails = {
     subject: 'Benvenuto in Biboost',
     html: layout(`Benvenuto, ${esc(biz.name)}`, p('Il tuo account è pronto. Aggiungi i primi clienti fedeli come Ambassador: ognuno riceve il suo link personale da condividere.'), { href: `${base}/app/ambassador`, label: 'Aggiungi i primi Ambassador' }),
   }),
+  customerReset: (c, url) => ({
+    to: c.email,
+    subject: 'Reimposta la tua password · Biboost',
+    html: layout(`Ciao ${esc(c.name.split(' ')[0])}`, p('Hai chiesto di reimpostare la password della tua area clienti. Il link vale 2 ore.') + p('Se non sei stato tu, ignora questa email.'), { href: url, label: 'Scegli una nuova password' }),
+  }),
   subscriptionActive: (biz, plan, base) => ({
     to: biz.email,
     subject: `Abbonamento ${PLAN[plan] || plan} attivo`,

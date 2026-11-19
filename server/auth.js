@@ -22,13 +22,14 @@ function sign(value) {
   return crypto.createHmac('sha256', SECRET).update(value).digest('base64url');
 }
 
-export function makeSession(businessId) {
-  const exp = Math.floor(Date.now() / 1000) + MAX_AGE_S;
-  const payload = `${businessId}.${exp}`;
+// kind: 'b' = titolare PMI (id nudo, retrocompatibile) · 'c' = cliente (id con prefisso "c")
+export function makeSession(id, kind = 'b', maxAge = MAX_AGE_S) {
+  const exp = Math.floor(Date.now() / 1000) + maxAge;
+  const payload = `${kind === 'b' ? '' : kind}${id}.${exp}`;
   return `${payload}.${sign(payload)}`;
 }
 
-export function readSession(token) {
+export function readSession(token, kind = 'b') {
   if (!token) return null;
   const parts = token.split('.');
   if (parts.length !== 3) return null;
@@ -37,7 +38,9 @@ export function readSession(token) {
   if (expected.length !== parts[2].length) return null;
   if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(parts[2]))) return null;
   if (Number(parts[1]) < Date.now() / 1000) return null;
-  return Number(parts[0]);
+  const m = /^([a-z]?)(\d+)$/.exec(parts[0]);
+  if (!m || (m[1] || 'b') !== kind) return null;
+  return Number(m[2]);
 }
 
 export function parseCookies(header = '') {
@@ -56,6 +59,30 @@ export function setSessionCookie(res, businessId) {
 
 export function clearSessionCookie(res) {
   res.setHeader('Set-Cookie', `${COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`);
+}
+
+// ── Sessione cliente (area /cliente): cookie separato, 30 giorni ──
+const CUSTOMER_COOKIE = 'bb_cliente';
+const CUSTOMER_AGE_S = 60 * 60 * 24 * 30;
+
+export function setCustomerCookie(res, customerId) {
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `${CUSTOMER_COOKIE}=${makeSession(customerId, 'c', CUSTOMER_AGE_S)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${CUSTOMER_AGE_S}${secure}`);
+}
+
+export function clearCustomerCookie(res) {
+  res.setHeader('Set-Cookie', `${CUSTOMER_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`);
+}
+
+export function requireCustomer(db) {
+  const stmt = db.prepare('SELECT id, name, email, created_at FROM customers WHERE id = ?');
+  return (req, res, next) => {
+    const id = readSession(parseCookies(req.headers.cookie)[CUSTOMER_COOKIE], 'c');
+    const customer = id ? stmt.get(id) : null;
+    if (!customer) return res.status(401).json({ error: 'Accesso richiesto' });
+    req.customer = customer;
+    next();
+  };
 }
 
 export function requireBusiness(db) {

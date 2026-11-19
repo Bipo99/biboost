@@ -72,6 +72,15 @@ CREATE TABLE IF NOT EXISTS demo_requests (
   message TEXT,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
+CREATE TABLE IF NOT EXISTS customers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  reset_hash TEXT,
+  reset_exp TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
 CREATE INDEX IF NOT EXISTS idx_clicks_amb ON clicks(ambassador_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_leads_amb ON leads(ambassador_id, status);
 CREATE INDEX IF NOT EXISTS idx_tx_amb ON wallet_tx(ambassador_id);
@@ -89,6 +98,13 @@ const MIGRATIONS = {
   demo_requests: {
     handled: 'INTEGER NOT NULL DEFAULT 0',
   },
+  ambassadors: {
+    customer_id: 'INTEGER REFERENCES customers(id) ON DELETE SET NULL', // account cliente (area /cliente)
+  },
+  campaigns: {
+    leaderboard_on: 'INTEGER NOT NULL DEFAULT 1',
+    monthly_prize: 'TEXT',
+  },
 };
 
 export function openDb(path = ':memory:') {
@@ -100,6 +116,7 @@ export function openDb(path = ':memory:') {
     for (const [col, def] of Object.entries(cols)) if (!have.has(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
   }
   db.exec('CREATE INDEX IF NOT EXISTS idx_biz_demo ON businesses(demo_kind, created_at)');
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_amb_customer ON ambassadors(business_id, customer_id) WHERE customer_id IS NOT NULL');
   return db;
 }
 
