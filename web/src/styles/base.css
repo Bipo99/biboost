@@ -1,31 +1,31 @@
 :root {
-  /* Palette: luce del mattino, verde petrolio, calore pesca del passaparola */
-  --void: #f6fafb;          /* testo su superfici scure / sfondo pagina */
+  /* Palette: bianco neve, blu navy, pompelmo */
+  --void: #fbfcfe;          /* testo su superfici scure / sfondo pagina */
   --paper: #ffffff;
-  --mist: #eef5f7;
-  --deep: #12302f;          /* superfici scure (bottoni pieni) */
-  --line: rgba(15, 42, 44, 0.12);
-  --line-strong: rgba(15, 42, 44, 0.28);
-  --ice: #0f2a2c;           /* testo principale */
-  --ice-dim: #3c585c;       /* testo secondario */
-  --ice-mute: #627a7e;      /* testo terziario (≥4.5:1 su --mist) */
-  --frost: #237683;         /* accento freddo */
-  --peach: #cf5d3b;         /* accento caldo (testi/bottoni) */
-  --peach-soft: #f19c82;    /* pesca chiaro per superfici */
-  --peach-wash: rgba(241, 156, 130, 0.14);
+  --mist: #f5f7fb;          /* bianco neve */
+  --deep: #13254a;          /* navy: superfici scure (bottoni pieni) */
+  --line: rgba(19, 37, 74, 0.12);
+  --line-strong: rgba(19, 37, 74, 0.28);
+  --ice: #13254a;           /* testo principale (navy) */
+  --ice-dim: #3b4b6b;       /* testo secondario */
+  --ice-mute: #5c6a86;      /* testo terziario */
+  --frost: #24407a;         /* accento freddo: navy chiaro */
+  --peach: #d8463a;         /* pompelmo per testi e bottoni */
+  --peach-soft: #ff8a7a;    /* pompelmo chiaro per superfici */
+  --peach-wash: rgba(255, 138, 122, 0.14);
   --ok: #2f8a5b;
   --warn: #a8761c;
   --bad: #c2453a;
-  --glass: 246, 251, 252;
+  --glass: 251, 252, 254;
 
-  --display: 'Instrument Serif', 'Times New Roman', serif;
-  --sans: 'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
+  --display: 'Outfit', system-ui, sans-serif;
+  --sans: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: 'Barlow Condensed', 'Arial Narrow', sans-serif;
 
   --gutter: clamp(16px, 4vw, 56px);
-  --radius: 4px;
+  --radius: 12px;
   --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
-  --shadow: 0 1px 2px rgba(15, 42, 44, 0.06), 0 12px 32px -12px rgba(15, 42, 44, 0.18);
+  --shadow: 0 1px 2px rgba(19, 37, 74, 0.06), 0 12px 32px -12px rgba(19, 37, 74, 0.18);
   color-scheme: light;
 }
 
@@ -52,20 +52,21 @@ button, input, select, textarea { font: inherit; color: inherit; }
 ::selection { background: var(--peach); color: #fff; }
 
 /* Superfici del browser: scrollbar, link, cifre */
-html { scrollbar-color: rgba(35, 118, 131, 0.45) transparent; scrollbar-width: thin; }
+html { scrollbar-color: rgba(36, 64, 122, 0.45) transparent; scrollbar-width: thin; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: rgba(35, 118, 131, 0.38); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
-::-webkit-scrollbar-thumb:hover { background-color: rgba(35, 118, 131, 0.6); }
+::-webkit-scrollbar-thumb { background: rgba(36, 64, 122, 0.38); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: rgba(36, 64, 122, 0.6); }
 ::-webkit-scrollbar-track { background: transparent; }
 a { text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
 .num, table, .tabular { font-variant-numeric: tabular-nums; }
 
-:focus-visible { outline: 1px solid var(--peach); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--peach); outline-offset: 3px; border-radius: 6px; }
 
 .mono {
   font-family: var(--mono);
-  font-size: 11px;
-  letter-spacing: 0.14em;
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
@@ -81,29 +82,29 @@ a { text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
   min-height: 44px; padding: 0 20px;
   border: 1px solid var(--b); border-radius: 999px;
   background: transparent; color: var(--ice);
-  font-family: var(--mono); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase;
+  font-family: var(--sans); font-weight: 700; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase;
   text-decoration: none; cursor: pointer;
   transition: background 0.35s var(--ease), color 0.35s var(--ease), border-color 0.35s var(--ease);
 }
-.btn:hover { border-color: var(--ice); background: rgba(15, 42, 44, 0.05); }
+.btn:hover { border-color: var(--ice); background: rgba(19, 37, 74, 0.05); }
 .btn--solid { background: var(--deep); color: #fff; border-color: var(--deep); }
 .btn--solid:hover { background: var(--peach); border-color: var(--peach); color: #fff; }
-.btn--peach { background: var(--peach); color: #fff; border-color: var(--peach); }
-.btn--peach:hover { background: #b84d2e; border-color: #b84d2e; }
-.btn--sm { min-height: 34px; padding: 0 14px; font-size: 10px; }
+.btn--peach { background: var(--peach); color: #fff; border-color: var(--peach); box-shadow: 0 10px 24px -12px rgba(216, 70, 58, 0.55); }
+.btn--peach:hover { background: #c23f32; border-color: #c23f32; }
+.btn--sm { min-height: 36px; padding: 0 16px; font-size: 11px; }
 .btn[disabled] { opacity: 0.45; cursor: not-allowed; }
 
 /* Campi */
 .field { display: grid; gap: 6px; }
-.field label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ice-dim); }
+.field label { font-family: var(--mono); font-weight: 600; font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ice-dim); }
 .input {
   width: 100%; min-height: 44px; padding: 10px 14px;
-  background: rgba(255, 255, 255, 0.78);
+  background: #fff;
   border: 1px solid var(--line-strong); border-radius: var(--radius);
   color: var(--ice); font-weight: 400;
   transition: border-color 0.25s;
 }
-.input:focus { outline: none; border-color: var(--frost); box-shadow: 0 0 0 3px rgba(35, 118, 131, 0.14); }
+.input:focus { outline: none; border-color: var(--frost); box-shadow: 0 0 0 3px rgba(36, 64, 122, 0.14); }
 .input::placeholder { color: var(--ice-mute); }
 textarea.input { min-height: 96px; resize: vertical; }
 select.input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--ice-dim) 50%), linear-gradient(135deg, var(--ice-dim) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 34px; }
@@ -114,3 +115,22 @@ select.input { appearance: none; background-image: linear-gradient(45deg, transp
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Titoli: corsivo serif non esiste più nel marchio; l'enfasi è il colore */
+h1 em, h2 em, blockquote em, .amb-hello em { font-style: normal; color: var(--peach); }
+
+/* Caricamento: lo stesso guscio navy dell'HTML statico, niente lampo bianco */
+.boot { min-height: 100vh; min-height: 100svh; background: #13254a; }
+.boot--light { background: var(--mist); }
+.shell-tiles { position: fixed; inset: 10px; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(6, 1fr); gap: 4px; }
+.shell-tiles i { border-radius: 10px; background: #172b55; box-shadow: inset 0 0 0 1px rgba(245, 247, 251, 0.07); }
+@media (max-width: 720px) { .shell-tiles { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(8, 1fr); gap: 3px; } .shell-tiles i { border-radius: 8px; } }
+
+/* 404 */
+.nf { min-height: 100vh; min-height: 100svh; display: grid; place-content: center; justify-items: start; gap: 18px; padding: 48px clamp(20px, 6vw, 96px); background: #13254a; color: #f5f7fb; }
+.nf .nf-code { margin: 0; font-family: var(--mono); font-weight: 500; font-size: clamp(120px, 26vw, 320px); line-height: 0.8; color: transparent; -webkit-text-stroke: 2px #f25c4f; }
+.nf h1 { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(34px, 5vw, 64px); letter-spacing: -0.03em; line-height: 1.05; }
+.nf p { margin: 0; max-width: 32em; font-size: 18px; line-height: 1.6; color: rgba(245, 247, 251, 0.8); }
+.nf-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.nf .nf-ghost { color: #f5f7fb; border-color: rgba(245, 247, 251, 0.45); }
+.nf .nf-ghost:hover { background: rgba(245, 247, 251, 0.08); border-color: #f5f7fb; }

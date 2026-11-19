@@ -116,9 +116,9 @@ export function badgeTexture(n) {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#ff2fa8';
+  g.fillStyle = '#f25c4f';
   g.beginPath(); g.arc(128, 128, 118, 0, Math.PI * 2); g.fill();
-  g.lineWidth = 12; g.strokeStyle = '#fff3fb'; g.stroke();
+  g.lineWidth = 12; g.strokeStyle = '#ffffff'; g.stroke();
   g.fillStyle = '#ffffff';
   g.font = '700 150px "Inter Tight", system-ui, sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';

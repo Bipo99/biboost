@@ -6,7 +6,11 @@
     "dev": "node --watch --disable-warning=ExperimentalWarning index.js",
     "start": "node --disable-warning=ExperimentalWarning index.js",
     "seed": "node --disable-warning=ExperimentalWarning seed.js",
-    "test": "node --disable-warning=ExperimentalWarning --test"
+    "test": "node --disable-warning=ExperimentalWarning --test --test-force-exit"
   },
-  "dependencies": { "express": "^4.21.2" }
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.10.0",
+    "compression": "^1.8.2",
+    "express": "^4.21.2"
+  }
 }

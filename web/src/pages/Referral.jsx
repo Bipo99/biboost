@@ -1,3 +1,4 @@
+import { usePageMeta } from '../ui/meta.js';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api.js';
@@ -6,6 +7,7 @@ import '../styles/pages.css';
 
 // Landing che vede l'amico quando apre il link dell'ambassador (es. /r/bsc/mariarossi78)
 export default function Referral() {
+  usePageMeta({ title: 'Un regalo per te', noindex: true });
   const { slug, code } = useParams();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -43,7 +45,7 @@ export default function Referral() {
       <main className="offer">
         {error && (
           <div className="offer-card offer-done" role="alert">
-            <p className="mono" style={{ color: 'var(--peach)' }}>[ Link non valido ]</p>
+            
             <h2>Questo invito non esiste più.</h2>
             <p style={{ color: 'var(--ice-dim)' }}>Chiedi a chi te l’ha mandato un link aggiornato.</p>
             <Link to="/" className="btn" style={{ marginTop: 12 }}>Scopri Biboost</Link>
@@ -78,7 +80,7 @@ export default function Referral() {
         )}
         {sent && (
           <div className="offer-card offer-done" role="status">
-            <p className="mono" style={{ color: 'var(--ok)' }}>[ Prenotazione ricevuta ]</p>
+            
             <h2>A presto!</h2>
             <p style={{ color: 'var(--ice-dim)' }}>{data.business.name} ti contatterà per fissare l’appuntamento. {data.ambassador.first_name} riceverà un grazie quando verrai.</p>
           </div>

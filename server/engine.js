@@ -11,7 +11,9 @@ export function registerBusiness(db, { name, email, password, sector = null, pla
   if (db.prepare('SELECT 1 FROM businesses WHERE email = ?').get(email)) {
     throw new HttpError(409, 'Esiste già un account con questa email');
   }
-  const base = slugify(name);
+  // "bsc" e "demo-…" appartengono alla demo; admin/app/api sono percorsi del sito
+  const raw = slugify(name);
+  const base = ['bsc', 'admin', 'app', 'api', 'demo'].includes(raw) || raw.startsWith('demo-') ? `pmi-${raw}`.slice(0, 40) : raw;
   let slug = base;
   for (let i = 2; db.prepare('SELECT 1 FROM businesses WHERE slug = ?').get(slug); i++) slug = `${base}-${i}`;
   return tx(db, () => {
@@ -20,7 +22,7 @@ export function registerBusiness(db, { name, email, password, sector = null, pla
       .run(name, slug, email, hashPassword(password), sector, plan);
     db.prepare('INSERT INTO campaigns (business_id, name, reward_cents, discount_pct, headline) VALUES (?,?,?,?,?)')
       .run(id, 'Passaparola', 2000, 15, `Un amico ti ha consigliato ${name}`);
-    return db.prepare('SELECT id, name, slug, email, plan, sector, created_at FROM businesses WHERE id = ?').get(id);
+    return db.prepare('SELECT id, name, slug, email, plan, sector, created_at, demo_kind, subscription_status FROM businesses WHERE id = ?').get(id);
   });
 }
 

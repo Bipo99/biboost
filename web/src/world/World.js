@@ -8,15 +8,15 @@ import { createNotifications } from './notifications.js';
 import { heartShape, roundRectShape, bubbleShape, heartGeo, bubbleGeo, postGeo, hashtagGeo, shareGeo, outlineTube, badgeTexture } from './socialShapes.js';
 
 const C = {
-  night: new THREE.Color('#0c031c'),
-  indigo: new THREE.Color('#1c0740'),
-  purple: new THREE.Color('#41106b'),
-  magenta: new THREE.Color('#ff2fa8'),
-  pink: new THREE.Color('#ff7ad9'),
-  orange: new THREE.Color('#ff9a52'),
-  yellow: new THREE.Color('#ffe36e'),
-  cyan: new THREE.Color('#3ff4ff'),
-  haze: new THREE.Color('#4a1260'),
+  night: new THREE.Color('#f7f9fc'),
+  indigo: new THREE.Color('#eef2f8'),
+  purple: new THREE.Color('#f3e9ea'),
+  magenta: new THREE.Color('#f25c4f'),
+  pink: new THREE.Color('#ff8f80'),
+  orange: new THREE.Color('#ffb4a6'),
+  yellow: new THREE.Color('#ffab98'),
+  cyan: new THREE.Color('#1b2f5c'),
+  haze: new THREE.Color('#eef1f6'),
 };
 const TAU = Math.PI * 2;
 const PHASE_Z = [-72, -86, -100]; // portali delle tre fasi nel tunnel
@@ -31,14 +31,14 @@ export const CHAPTERS = [
   { id: 'hero', shift: -0.16, cam: [0, 2.3, 7.5], look: [0, 3.1, -30], fov: 44, w: w({ amb: 0.35, act: 0.25, links: 0.12 }) },
   { id: 'problema', shift: 0.2, cam: [5.5, 2.8, 5.5], look: [0, 2.8, -6], fov: 46, w: w({ frac: 1, mods: 1, glow: 0.25 }) },
   { id: 'ecosistema', shift: -0.3, cam: [-6.4, 3.6, 6.4], look: [0, 3, -4], fov: 44, w: w({ mods: 1, amb: 0.2, glow: 1 }) },
-  { id: 'ciclo', shift: 0.2, cam: [0, 10, 9], look: [0, 2.5, -8], fov: 48, w: w({ mods: 0.4, amb: 1, act: 0.5, links: 0.5, friends: 0.4 }) },
-  { id: 'caso', shift: -0.2, cam: [11, 5.5, 5], look: [0, 3, -9], fov: 48, w: w({ mods: 0.3, amb: 1, act: 1, links: 1, friends: 1, pulses: 1, glow: 1.2 }) },
-  { id: 'prezzi', shift: 0, cam: [0, 3.4, -30], look: [0, 4.6, -42], fov: 44, w: w({ mods: 0.3, amb: 1, act: 1, links: 1, friends: 1, pulses: 0.4, tiers: 1 }) },
+  { id: 'ciclo', shift: 0.2, cam: [0, 10, 9], look: [0, 2.5, -8], fov: 48, w: w({ amb: 1, act: 0.5, links: 0.5, friends: 0.4 }) },
+  { id: 'caso', shift: -0.2, cam: [11, 5.5, 5], look: [0, 3, -9], fov: 48, w: w({ amb: 1, act: 1, links: 1, friends: 1, pulses: 1, glow: 1.2 }) },
+  { id: 'prezzi', shift: 0, cam: [0, 3.4, -30], look: [0, 4.6, -42], fov: 44, w: w({ amb: 1, act: 1, links: 1, friends: 1, pulses: 0.4, tiers: 1 }) },
   { id: 'roadmap', shift: -0.18, cam: [4.5, 3.2, -52], look: [0, 2.6, -72], fov: 46, w: w({ amb: 1, act: 1, links: 1, friends: 1, tiers: 0.4, road: 1 }) },
   { id: 'fase1', tunnel: 1, shift: 0, cam: [0.3, 2.7, -66.8], look: [0, 2.68, -80], fov: 46, w: w({ amb: 1, act: 1, links: 1, friends: 1, road: 1 }) },
   { id: 'fase2', tunnel: 1, shift: 0, cam: [-0.3, 2.7, -80.8], look: [0, 2.68, -94], fov: 46, w: w({ amb: 1, act: 1, links: 1, friends: 1, road: 1 }) },
   { id: 'fase3', tunnel: 1, shift: 0, cam: [0.3, 2.7, -94.8], look: [0, 2.68, -108], fov: 46, w: w({ amb: 1, act: 1, links: 1, friends: 1, road: 1 }) },
-  { id: 'investitori', shift: 0, cam: [0, 15, 30], look: [0, 3, -60], fov: 44, w: w({ mods: 0.3, amb: 1, act: 1, links: 1, friends: 1, pulses: 1, tiers: 1, road: 1, glow: 1.3 }) },
+  { id: 'investitori', shift: 0, cam: [0, 15, 30], look: [0, 3, -60], fov: 44, w: w({ amb: 1, act: 1, links: 1, friends: 1, pulses: 1, tiers: 1, road: 1, glow: 1.3 }) },
 ];
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -68,7 +68,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   let dprCap = coarse ? 1.5 : 1.75;
   renderer.setPixelRatio(Math.min(devicePixelRatio, dprCap));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
@@ -90,14 +90,14 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
         if (h > 0.0) {
           col = mix(uMag, uPurple, smoothstep(0.0, 0.25, h));
           col = mix(col, uNight, smoothstep(0.25, 0.8, h));
-          col += uOrange * exp(-h * 14.0) * 0.7;
+          col = mix(col, uOrange, exp(-h * 14.0) * 0.5);
           float s = dot(d, normalize(vec3(0.0, 0.1, -1.0)));
           col = mix(col, mix(uMag, uYellow, smoothstep(0.02, 0.2, h)) * 1.6, smoothstep(0.975, 0.985, s));
         } else {
           vec2 p = d.xz / max(-h, 0.03) * 1.5;
           vec2 g = abs(fract(p) - 0.5);
           float l = smoothstep(0.07, 0.0, min(g.x, g.y)) * smoothstep(-0.02, -0.25, h);
-          col = uNight * 0.7 + uMag * l * 1.2 + uCyan * 0.04;
+          col = mix(uNight * 0.96, uCyan, l * 0.7);
         }
         gl_FragColor = vec4(col, 1.0);
       }`,
@@ -106,23 +106,22 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   scene.environment = envTex;
 
   // ── Cielo con stelle ──────────────────────────────────────────────────
-  const skyU = { uNight: { value: C.night }, uIndigo: { value: C.indigo }, uPurple: { value: C.purple }, uMag: { value: C.magenta }, uOrange: { value: C.orange }, uTime: { value: 0 } };
+  const skyU = { uNight: { value: C.night }, uIndigo: { value: C.indigo }, uPurple: { value: C.purple }, uMag: { value: C.magenta }, uOrange: { value: C.orange }, uHaze: { value: C.haze }, uTime: { value: 0 } };
   const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: skyU, vertexShader: SKY_VERT,
-    fragmentShader: `uniform vec3 uNight, uIndigo, uPurple, uMag, uOrange; uniform float uTime; varying vec3 vDir;
+    fragmentShader: `uniform vec3 uNight, uIndigo, uPurple, uMag, uOrange, uHaze; uniform float uTime; varying vec3 vDir;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       void main(){
         vec3 d = normalize(vDir); float h = d.y;
         vec3 col = mix(uMag * 0.8, uPurple, smoothstep(0.0, 0.14, h));
         col = mix(col, uIndigo, smoothstep(0.12, 0.4, h));
         col = mix(col, uNight, smoothstep(0.38, 0.9, h));
-        col += uOrange * exp(-max(h, 0.0) * 24.0) * 0.5;
-        if (h < 0.0) col = mix(uMag * 0.3, uNight, smoothstep(0.0, -0.06, h));
+        col = mix(col, uOrange, exp(-max(h, 0.0) * 24.0) * 0.35);
+        if (h < 0.0) col = mix(uOrange, uHaze, 1.0 - smoothstep(-0.02, 0.0, h));
         vec2 sp = vec2(atan(d.x, -d.z) * 130.0, h * 130.0);
         vec2 id = floor(sp); float r = hash(id);
         float tw = 0.55 + 0.45 * sin(uTime * 1.7 + r * 50.0);
         float star = step(0.986, r) * smoothstep(0.42, 0.0, length(fract(sp) - 0.5)) * smoothstep(0.1, 0.35, h) * tw;
-        col += vec3(1.0, 0.88, 1.0) * star * 0.9;
         gl_FragColor = vec4(col, 1.0);${OUT}
       }`,
   }));
@@ -150,11 +149,11 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   sun.renderOrder = -1;
   scene.add(sun);
   const halo = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending,
+    transparent: true, depthWrite: false, fog: false, blending: THREE.NormalBlending,
     uniforms: { uCol: { value: C.magenta }, uHover: sunU.uHover },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `uniform vec3 uCol; uniform float uHover; varying vec2 vUv;
-      void main(){ float r = length(vUv - 0.5) * 2.0; float a = exp(-r * r * 4.0) * (0.32 + uHover * 0.25); gl_FragColor = vec4(uCol * a, a);${OUT} }`,
+      void main(){ float r = length(vUv - 0.5) * 2.0; float a = exp(-r * r * 4.0) * (0.32 + uHover * 0.25); gl_FragColor = vec4(uCol, a);${OUT} }`,
   }));
   halo.renderOrder = -1;
   scene.add(halo);
@@ -186,25 +185,30 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
       }`,
     fragmentShader: `uniform vec3 uMag, uCyan, uNight, uHaze, uOrange, uCam, uMouse; uniform float uShift; varying vec3 vW; varying float vH;
       void main(){
-        vec2 g = vec2(vW.x, vW.z + uShift) / 2.0;
+        vec2 g = vec2(vW.x, vW.z + uShift) / 4.0;
         vec2 fw = fwidth(g);
         vec2 gr = abs(fract(g - 0.5) - 0.5);
         vec2 l2 = 1.0 - smoothstep(vec2(0.0), fw * 1.6, gr);
         float line = max(l2.x, l2.y);
-        float soft = exp(-min(gr.x, gr.y) * 15.0) * 0.32;
+        float soft = exp(-min(gr.x, gr.y) * 15.0) * 0.1;
         float dist = distance(vW.xz, uCam.xz);
         float fade = 1.0 - smoothstep(50.0, 220.0, dist);
         float nearM = exp(-pow(distance(vW.xz, uMouse.xy), 2.0) * 0.03) * uMouse.z;
-        vec3 lc = mix(uMag, uCyan, clamp(nearM + abs(vH) * 0.9, 0.0, 1.0));
-        vec3 col = uNight * 0.85;
-        col += uOrange * 0.16 * exp(-abs(vW.x - uCam.x) * 0.07) * smoothstep(8.0, 180.0, dist);
-        col += lc * (line * 0.95 + soft * 0.75) * fade;
-        col = mix(col, uHaze * 0.7, smoothstep(90.0, 270.0, dist));
+        vec3 lc = mix(uCyan, uMag, clamp(nearM + abs(vH) * 0.9, 0.0, 1.0));
+        vec3 col = uNight * 0.97;
+        col = mix(col, uOrange, 0.18 * exp(-abs(vW.x - uCam.x) * 0.07) * smoothstep(8.0, 180.0, dist));
+        col = mix(col, lc, clamp(line * 0.55 + soft * 0.35, 0.0, 1.0) * fade);
+        col = mix(col, uHaze, smoothstep(90.0, 270.0, dist));
         gl_FragColor = vec4(col, 1.0);${OUT}
       }`,
   }));
   floor.frustumCulled = false;
   scene.add(floor);
+  // Piano di nebbia sotto la griglia: chiude il vuoto fino all'orizzonte quando la camera è alta
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: C.haze, fog: false, toneMapped: false }));
+  ground.position.y = -0.05;
+  ground.renderOrder = -1;
+  scene.add(ground);
 
   // ── Montagne wireframe all'orizzonte ──────────────────────────────────
   const mGeo = new THREE.PlaneGeometry(560, 90, 112, 18);
@@ -222,10 +226,10 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   const mountains = new THREE.Group();
   mountains.add(new THREE.Mesh(mGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color('#14042b'), fog: false })));
   mountains.add(new THREE.Mesh(mGeo, new THREE.MeshBasicMaterial({ color: C.cyan, wireframe: true, transparent: true, opacity: 0.2, fog: false, toneMapped: false })));
-  scene.add(mountains);
+  // minimal: niente montagne
 
   // ── Luci: rosa dal sole, ciano dal lato camera, magenta nella sfera ────
-  scene.add(new THREE.HemisphereLight(new THREE.Color('#ff8ad8'), new THREE.Color('#2a0a4a'), 0.9));
+  scene.add(new THREE.HemisphereLight(new THREE.Color('#ffffff'), new THREE.Color('#c9d3e6'), 1.1));
   const sunLight = new THREE.DirectionalLight(C.orange, 1.6);
   sunLight.position.set(0, 12, -60);
   const fill = new THREE.DirectionalLight(C.cyan, 0.9);
@@ -282,14 +286,14 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   ringP.rotation.x = Math.PI / 2 - 0.3;
   const ringC = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.016, 8, 180), neon(C.cyan, 0.85));
   ringC.rotation.x = Math.PI / 2 + 0.45;
-  orbit.add(ringP, ringC);
+  orbit.add(ringP);
   const coreLight = new THREE.PointLight(C.magenta, 10, 14, 2);
   orbit.add(coreLight);
 
   // Forme social: condividi (passaparola), post (sito e blog), fumetto (contenuti), cuore (community)
   const SG = { heart: heartGeo(), bubble: bubbleGeo(), post: postGeo(), hash: hashtagGeo(), share: shareGeo() };
   const MOD_GEOS = [SG.share, SG.post, SG.bubble, SG.heart];
-  const MOD_TINT = ['#ffb3e6', '#a8f6ff', '#ffe9a8', '#d2bcff'];
+  const MOD_TINT = ['#ffc2b8', '#c9d6f0', '#ffffff', '#ffd9d2'];
   const modData = MOD_GEOS.map((g, i) => {
     const mat = chrome(MOD_TINT[i], 0.06);
     const mesh = new THREE.Mesh(g, mat);
@@ -302,12 +306,12 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   const modLinkPos = new Float32Array(4 * 6);
   const modLinkGeo = new THREE.BufferGeometry();
   modLinkGeo.setAttribute('position', new THREE.BufferAttribute(modLinkPos, 3).setUsage(THREE.DynamicDrawUsage));
-  const modLinks = new THREE.LineSegments(modLinkGeo, new THREE.LineBasicMaterial({ color: C.pink, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  const modLinks = new THREE.LineSegments(modLinkGeo, new THREE.LineBasicMaterial({ color: C.pink, transparent: true, opacity: 0, blending: THREE.NormalBlending, depthWrite: false, toneMapped: false }));
   modLinks.frustumCulled = false;
   spinG.add(modLinks);
 
   // Costellazione dei clienti: sfere cromate, 24 attive con alone, amici come stelle ciano
-  const AMB = 32, ACTIVE = 12, FR = coarse ? 40 : 60, COINS = 8;
+  const AMB = 18, ACTIVE = 7, FR = coarse ? 14 : 24, COINS = 8;
   const ambMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 20, 14), chrome('#ffffff', 0.08), AMB);
   ambMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   spinG.add(ambMesh);
@@ -319,7 +323,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   const glowPos = new Float32Array(ACTIVE * 3);
   const glowGeo = new THREE.BufferGeometry();
   glowGeo.setAttribute('position', new THREE.BufferAttribute(glowPos, 3).setUsage(THREE.DynamicDrawUsage));
-  const glowMat = new THREE.PointsMaterial({ color: C.magenta, size: 0.9, map: dotTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const glowMat = new THREE.PointsMaterial({ color: C.magenta, size: 0.9, map: dotTex, transparent: true, opacity: 0, blending: THREE.NormalBlending, depthWrite: false, toneMapped: false });
   const glows = new THREE.Points(glowGeo, glowMat);
   glows.frustumCulled = false;
   spinG.add(glows);
@@ -330,7 +334,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   }
   const frGeo = new THREE.BufferGeometry();
   frGeo.setAttribute('position', new THREE.BufferAttribute(frPos, 3).setUsage(THREE.DynamicDrawUsage));
-  const frMat = new THREE.PointsMaterial({ color: C.cyan, size: 0.22, map: dotTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const frMat = new THREE.PointsMaterial({ color: C.cyan, size: 0.22, map: dotTex, transparent: true, opacity: 0, blending: THREE.NormalBlending, depthWrite: false, toneMapped: false });
   const friends = new THREE.Points(frGeo, frMat);
   friends.frustumCulled = false;
   spinG.add(friends);
@@ -355,7 +359,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   linkGeo.setAttribute('aOrder', new THREE.BufferAttribute(aO, 1));
   linkGeo.setAttribute('aWarm', new THREE.BufferAttribute(aWm, 1));
   const linkMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    transparent: true, depthWrite: false, blending: THREE.NormalBlending,
     uniforms: { uReveal: { value: 0 }, uAct: { value: 0 }, uTime: { value: 0 }, uCold: { value: C.cyan }, uWarm: { value: C.magenta } },
     vertexShader: `attribute float aT, aOrder, aWarm; varying float vT, vO, vW;
       void main(){ vT = aT; vO = aOrder; vW = aWarm; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
@@ -366,7 +370,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
         vec3 c = mix(uCold, uWarm, vW * uAct);
         float a = rev * (0.1 + 0.25 * vW * uAct + pulse * 0.7 * vW * uAct);
         if (a < 0.003) discard;
-        gl_FragColor = vec4(c * a, a);${OUT}
+        gl_FragColor = vec4(c, a);${OUT}
       }`,
   });
   const links = new THREE.LineSegments(linkGeo, linkMat);
@@ -380,15 +384,15 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   const coinPos = new Float32Array(COINS * 3);
   const coinGeo = new THREE.BufferGeometry();
   coinGeo.setAttribute('position', new THREE.BufferAttribute(coinPos, 3).setUsage(THREE.DynamicDrawUsage));
-  const coinMat = new THREE.PointsMaterial({ color: C.yellow, size: 0.42, map: dotTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const coinMat = new THREE.PointsMaterial({ color: C.yellow, size: 0.42, map: dotTex, transparent: true, opacity: 0, blending: THREE.NormalBlending, depthWrite: false, toneMapped: false });
   const coins = new THREE.Points(coinGeo, coinMat);
   coins.frustumCulled = false;
-  spinG.add(coins);
+  // minimal: niente monete
   const coinData = Array.from({ length: COINS }, (_, i) => ({ f: (i * 9 + 4) % FR, ph: i / COINS, sp: 0.13 + rand() * 0.08 }));
 
   // ── Piedistalli dei piani (Starter, Professional, All-in-One) ──────────
   const pedGeo = new THREE.LatheGeometry([[0, 0], [0.95, 0], [0.95, 0.16], [0.74, 0.26], [0.64, 0.32], [0.6, 1.0], [0.72, 1.06], [0.88, 1.16], [0.88, 1.3], [0, 1.3]].map(([x, y]) => new THREE.Vector2(x, y)), 48);
-  const PED = [{ x: -4.2, g: SG.heart, t: '#ffb3e6', s: 0.42 }, { x: 0, g: SG.bubble, t: '#ffffff', s: 0.5 }, { x: 4.2, g: SG.share, t: '#a8f6ff', s: 0.62 }];
+  const PED = [{ x: -4.2, g: SG.heart, t: '#ffc2b8', s: 0.42 }, { x: 0, g: SG.bubble, t: '#ffffff', s: 0.5 }, { x: 4.2, g: SG.share, t: '#c9d6f0', s: 0.62 }];
   const pedObjs = PED.map((p, i) => {
     const base = new THREE.Mesh(pedGeo, marble);
     base.position.set(p.x, 0, -42);
@@ -418,7 +422,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   ];
   const FRAME_COL = [C.magenta, C.cyan, C.pink, new THREE.Color('#a77bff')];
   const tRings = [];
-  for (let z = -58; z >= -114; z -= 7) {
+  for (let z = -58; z >= -114; z -= 14) {
     if (PHASE_Z.some((pz) => Math.abs(z - pz) < 1.6)) continue;
     const type = 0;
     const m = new THREE.Mesh(FRAME_GEOS[0], neon(tRings.length % 2 ? C.cyan : C.magenta, 0));
@@ -490,7 +494,7 @@ export function createWorld(canvas, { reducedMotion = false, onHover, canDrag = 
   const spkGeo = new THREE.BufferGeometry();
   spkGeo.setAttribute('position', new THREE.BufferAttribute(spkPos, 3).setUsage(THREE.DynamicDrawUsage));
   spkGeo.setAttribute('color', new THREE.BufferAttribute(spkCol, 3).setUsage(THREE.DynamicDrawUsage));
-  const spkMat = new THREE.PointsMaterial({ size: 0.35, map: dotTex, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  const spkMat = new THREE.PointsMaterial({ size: 0.35, map: dotTex, vertexColors: true, transparent: true, blending: THREE.NormalBlending, depthWrite: false, toneMapped: false });
   const sparks = new THREE.Points(spkGeo, spkMat);
   sparks.frustumCulled = false;
   scene.add(sparks);
@@ -1046,7 +1050,7 @@ function makeMarble(rand) {
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const g = c.getContext('2d');
-  g.fillStyle = '#f1e8f3';
+  g.fillStyle = '#f4f6fa';
   g.fillRect(0, 0, S, S);
   for (let i = 0; i < 40; i++) {
     const x = rand() * S, y = rand() * S, r = 40 + rand() * 140;
@@ -1096,10 +1100,10 @@ function drawPhaseCard(ph, i, tall) {
   const c = document.createElement('canvas');
   c.width = Wc; c.height = Hc;
   const g = c.getContext('2d');
-  const accent = i === 0 ? '#ffe36e' : '#ff7ad9';
-  g.shadowColor = 'rgba(255, 47, 168, 0.55)';
+  const accent = i === 0 ? '#f25c4f' : '#ff8f80';
+  g.shadowColor = 'rgba(19, 37, 74, 0.18)';
   g.shadowBlur = 50;
-  g.fillStyle = 'rgba(28, 8, 56, 0.9)';
+  g.fillStyle = 'rgba(255, 255, 255, 0.95)';
   g.beginPath();
   g.roundRect(40, 30, Wc - 80, Hc - 90, 48);
   g.fill();
@@ -1110,7 +1114,7 @@ function drawPhaseCard(ph, i, tall) {
   const num = (x, y, r) => {
     g.fillStyle = accent;
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#1c0838';
+    g.fillStyle = '#ffffff';
     g.font = `400 ${Math.round(r * 1.3)}px "Instrument Serif", serif`;
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(String(i + 1), x, y + r * 0.08);
@@ -1119,17 +1123,17 @@ function drawPhaseCard(ph, i, tall) {
   const meta = ph.n.toUpperCase() + '   ·   ' + ph.m.toUpperCase();
   if (tall) {
     num(170, 190, 84);
-    g.font = '500 40px "JetBrains Mono", monospace'; g.fillStyle = '#3ff4ff'; g.fillText(meta, 110, 360);
-    g.font = '400 110px "Instrument Serif", serif'; g.fillStyle = '#fff4fc';
+    g.font = '500 40px "JetBrains Mono", monospace'; g.fillStyle = '#d8463a'; g.fillText(meta, 110, 360);
+    g.font = '400 110px "Instrument Serif", serif'; g.fillStyle = '#13254a';
     const tl = wrapText(g, ph.t, 110, 480, Wc - 220, 104, 2);
-    g.font = '300 52px "Inter Tight", sans-serif'; g.fillStyle = '#e6d2f2';
+    g.font = '300 52px "Inter Tight", sans-serif'; g.fillStyle = '#3b4b6b';
     wrapText(g, ph.d, 110, 480 + tl * 104 + 70, Wc - 220, 70, 4);
     g.font = '500 42px "JetBrains Mono", monospace'; g.fillStyle = accent; g.fillText('→  ' + ph.goal.toUpperCase(), 110, Hc - 130);
   } else {
     num(170, 165, 74);
-    g.font = '500 30px "JetBrains Mono", monospace'; g.fillStyle = '#3ff4ff'; g.fillText(meta, 290, 145);
-    g.font = '400 92px "Instrument Serif", serif'; g.fillStyle = '#fff4fc'; g.fillText(ph.t, 290, 235);
-    g.font = '300 42px "Inter Tight", sans-serif'; g.fillStyle = '#e6d2f2';
+    g.font = '500 30px "JetBrains Mono", monospace'; g.fillStyle = '#d8463a'; g.fillText(meta, 290, 145);
+    g.font = '400 92px "Instrument Serif", serif'; g.fillStyle = '#13254a'; g.fillText(ph.t, 290, 235);
+    g.font = '300 42px "Inter Tight", sans-serif'; g.fillStyle = '#3b4b6b';
     wrapText(g, ph.d, 110, 360, Wc - 220, 56, 2);
     g.font = '500 32px "JetBrains Mono", monospace'; g.fillStyle = accent; g.fillText('→  ' + ph.goal.toUpperCase(), 110, Hc - 110);
   }

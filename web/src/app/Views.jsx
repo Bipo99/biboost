@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { FORMATS, LAYOUTS, PALETTES, ART_THEMES, renderGraphic, fontsReady, downloadCanvas, createArtwork } from './graphics.js';
+import { listImages, saveImage, deleteImage, downscale, blobToImage, canvasToBlob } from './imageStore.js';
 import { Link } from 'react-router-dom';
 import { api, euro, dateIt } from '../api.js';
 import { useApp } from './App.jsx';
@@ -44,13 +46,13 @@ function Chart({ series }) {
         onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setHover(Math.round(((e.clientX - r.left) / r.width) * (series.length - 1))); }}
         onMouseLeave={() => setHover(null)}>
         <defs>
-          <linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#237683" stopOpacity="0.18" /><stop offset="1" stopColor="#237683" stopOpacity="0" /></linearGradient>
+          <linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#24407a" stopOpacity="0.18" /><stop offset="1" stopColor="#24407a" stopOpacity="0" /></linearGradient>
         </defs>
         {[0.25, 0.5, 0.75].map((g) => <line key={g} x1={P} x2={W - P} y1={H * g} y2={H * g} stroke="rgba(196,232,238,.08)" />)}
         <path d={area} fill="url(#ga)" />
-        <path d={line} fill="none" stroke="#237683" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+        <path d={line} fill="none" stroke="#24407a" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
         {series.map((d, i) => d.conversions > 0 && (
-          <circle key={i} cx={x(i)} cy={y(d.clicks)} r={2.5 + d.conversions * 1.2} fill="#cf5d3b" opacity="0.9" />
+          <circle key={i} cx={x(i)} cy={y(d.clicks)} r={2.5 + d.conversions * 1.2} fill="#d8463a" opacity="0.9" />
         ))}
         {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={P} y2={H - P} stroke="rgba(15,42,44,.3)" vectorEffect="non-scaling-stroke" />}
       </svg>
@@ -79,7 +81,7 @@ export function Overview() {
   ];
   return (
     <>
-      <Head k="[ Panoramica · ultimi 30 giorni ]" title={`Ciao, ${business.name}.`}>
+      <Head k="Panoramica · ultimi 30 giorni" title={`Ciao, ${business.name}.`}>
         {s.pending > 0 && <Link to="/app/prenotazioni" className="btn btn--sm btn--peach">{s.pending} da confermare</Link>}
       </Head>
       <section className="kpi-row">
@@ -154,7 +156,7 @@ export function Leads() {
   const tabs = [['pending', 'Da confermare'], ['converted', 'Clienti'], ['rejected', 'Archiviate'], ['all', 'Tutte']];
   return (
     <>
-      <Head k="[ Prenotazioni dai link ]" title="Chi è arrivato dal passaparola" />
+      <Head k="Prenotazioni arrivate dai link degli Ambassador" title="Chi è arrivato dal passaparola" />
       <div className="tabs" role="tablist">
         {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={filter === k} className={filter === k ? 'is-on' : ''} onClick={() => setFilter(k)}>{l}</button>)}
       </div>
@@ -197,7 +199,10 @@ export function Ambassadors() {
   const [adding, setAdding] = useState(false);
   const [redeem, setRedeem] = useState(null);
 
-  const list = useMemo(() => (data || []).filter((a) => a.name.toLowerCase().includes(q.toLowerCase()) || a.code.includes(q.toLowerCase())), [data, q]);
+  const [shown, setShown] = useState(25);
+  const all = useMemo(() => (data || []).filter((a) => a.name.toLowerCase().includes(q.toLowerCase()) || a.code.includes(q.toLowerCase())), [data, q]);
+  const list = all.slice(0, shown);
+  useEffect(() => setShown(25), [q]);
 
   async function add(e) {
     e.preventDefault();
@@ -225,7 +230,7 @@ export function Ambassadors() {
 
   return (
     <>
-      <Head k="[ Ambassador ]" title={`${data ? data.length : '…'} clienti che ti consigliano`}>
+      <Head k="I clienti fedeli che hanno un link personale" title={`${data ? data.length : '…'} clienti che ti consigliano`}>
         <button className="btn btn--sm btn--peach" onClick={() => setAdding((v) => !v)}>{adding ? 'Chiudi' : '+ Nuovo Ambassador'}</button>
       </Head>
       {adding && (
@@ -270,6 +275,13 @@ export function Ambassadors() {
               ))}
             </tbody>
           </table>
+          {all.length === 0 && <p className="muted table-empty">Nessun Ambassador trovato per “{q}”.</p>}
+          {all.length > shown && (
+            <div className="table-more">
+              <span className="muted">{shown} di {all.length}</span>
+              <button className="btn btn--sm" onClick={() => setShown((n) => n + 25)}>Mostra altri 25</button>
+            </div>
+          )}
         </div>
       )}
     </>
@@ -294,7 +306,7 @@ export function Campaign() {
 
   return (
     <>
-      <Head k="[ Regole della campagna ]" title="Chi consiglia guadagna. Chi arriva risparmia." />
+      <Head k="Le regole del tuo passaparola" title="Chi consiglia guadagna. Chi arriva risparmia." />
       <form className="grid-2" onSubmit={save}>
         <div className="panel-c campaign">
           <div className="field">
@@ -330,8 +342,8 @@ export function Campaign() {
             <span>{data.headline}</span>
             <em>−{data.discount_pct}% sul primo servizio</em>
           </div>
-          {business.slug === 'bsc'
-            ? <a className="link mono" href="/r/bsc/mariarossi78" target="_blank" rel="noreferrer">Apri la landing reale ↗</a>
+          {business.demo_kind
+            ? <a className="link mono" href={`/r/${business.slug}/mariarossi78`} target="_blank" rel="noreferrer">Apri la landing reale ↗</a>
             : <Link className="link mono" to="/app/ambassador">Crea un Ambassador per avere il primo link →</Link>}
         </div>
       </form>
@@ -339,22 +351,94 @@ export function Campaign() {
   );
 }
 
-// ── Contenuti AI ───────────────────────────────────────────────────────
+// ── Contenuti AI: testo + grafica ─────────────────────────────────────
 export function Content() {
-  const { notify } = useApp();
+  const { notify, business } = useApp();
   const [form, setForm] = useState({ topic: 'trattamento viso illuminante per l’inverno', channel: 'instagram', tone: 'caldo' });
   const [out, setOut] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [gfx, setGfx] = useState({ format: 'post', layout: 'bollino', palette: 'caldo' });
+  const [copy, setCopy] = useState(null);
+  const [photo, setPhoto] = useState(null);
+  const canvasRef = useRef(null);
+  const [ready, setReady] = useState(false);
+  // Immagine: nessuna, caricata dalla libreria o creata dal generatore
+  const [imgMode, setImgMode] = useState('none');
+  const [library, setLibrary] = useState([]);
+  const [picked, setPicked] = useState(null);
+  const [art, setArt] = useState({ theme: 'onde', seed: 1, palette: null });
+  const [dragging, setDragging] = useState(false);
+  const owner = business.slug;
+
+  useEffect(() => { fontsReady().then(() => setReady(true)); }, []);
+  const refreshLibrary = async () => {
+    const rows = await listImages(owner);
+    setLibrary((old) => { old.forEach((r) => URL.revokeObjectURL(r.url)); return rows.map((r) => ({ ...r, url: URL.createObjectURL(r.blob) })); });
+  };
+  useEffect(() => { refreshLibrary(); }, [owner]);
+  // Illustrazione generata: segue il tema, il seme e (se non scelto) i colori della grafica
+  useEffect(() => {
+    if (imgMode !== 'create') return;
+    setPhoto(createArtwork(art.theme, art.palette || gfx.palette, art.seed));
+  }, [imgMode, art, gfx.palette]);
+
+  async function addFiles(files) {
+    const list = [...files].filter((f) => f.type.startsWith('image/'));
+    if (!list.length) { notify('Scegli un’immagine (JPG, PNG o WebP)', 'bad'); return; }
+    let last = null;
+    for (const file of list) {
+      try {
+        const blob = await downscale(file);
+        last = { id: await saveImage(owner, blob, file.name), blob };
+      } catch { notify(`Non riesco a leggere ${file.name}`, 'bad'); }
+    }
+    await refreshLibrary();
+    if (last) { setImgMode('upload'); setPicked(last.id); setPhoto(await blobToImage(last.blob)); notify(list.length > 1 ? `${list.length} immagini aggiunte` : 'Immagine aggiunta'); }
+  }
+  async function useLibrary(item) { setPicked(item.id); setImgMode('upload'); setPhoto(await blobToImage(item.blob)); }
+  async function removeLibrary(item) {
+    await deleteImage(item.id);
+    if (picked === item.id) { setPicked(null); setPhoto(null); }
+    refreshLibrary();
+  }
+  async function saveArt() {
+    await saveImage(owner, await canvasToBlob(photo), `illustrazione-${art.theme}`);
+    await refreshLibrary();
+    notify('Illustrazione salvata nelle tue immagini');
+  }
+  function setMode(m) {
+    setImgMode(m);
+    if (m === 'none') setPhoto(null);
+    if (m === 'upload') { const it = library.find((r) => r.id === picked) || library[0]; if (it) useLibrary(it); else setPhoto(null); }
+  }
+  const onDrop = (e) => { e.preventDefault(); setDragging(false); if (e.dataTransfer.files?.length) addFiles(e.dataTransfer.files); };
+  // Ridisegna la grafica a ogni modifica
+  useEffect(() => {
+    if (!ready || !copy || !canvasRef.current) return;
+    renderGraphic(canvasRef.current, {
+      ...gfx, graphic: copy, photo, business: business.name,
+      link: `${window.location.host}/r/${business.slug}`,
+    });
+  }, [ready, copy, gfx, photo, business]);
 
   async function gen(e) {
     e.preventDefault();
     setBusy(true);
-    try { setOut(await api.post('/content/generate', form)); } catch (err) { notify(err.message, 'bad'); } finally { setBusy(false); }
+    try {
+      const r = await api.post('/content/generate', form);
+      setOut(r);
+      setCopy(r.graphic);
+      setGfx((g) => ({ ...g, palette: r.graphic.mood || g.palette, format: form.channel === 'facebook' ? 'facebook' : g.format === 'facebook' ? 'post' : g.format }));
+    } catch (err) { notify(err.message, 'bad'); } finally { setBusy(false); }
   }
+
+
+  const full = out ? [out.text, out.hashtags?.length && !out.text.includes(out.hashtags[0]) ? out.hashtags.join(' ') : ''].filter(Boolean).join('\n\n') : '';
+  const fileName = `${business.slug}-${gfx.format}-${gfx.layout}.png`;
 
   return (
     <>
-      <Head k="[ Contenuti modulari ]" title="Una bozza pronta, per ogni canale." />
+      <Head k="Testo e grafica pronti da pubblicare, con le regole della tua campagna" title="Contenuti AI" />
       <div className="grid-2">
         <form className="panel-c campaign" onSubmit={gen}>
           <div className="field"><label htmlFor="g-topic">Argomento</label><input id="g-topic" className="input" required maxLength={140} value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} /></div>
@@ -364,19 +448,154 @@ export function Content() {
           <div className="field"><span className="label mono">Tono</span>
             <div className="chips">{['caldo', 'professionale', 'ironico'].map((c) => <button type="button" key={c} className={form.tone === c ? 'is-on' : ''} onClick={() => setForm({ ...form, tone: c })}>{c}</button>)}</div>
           </div>
-          <button className="btn btn--peach" disabled={busy}>{busy ? 'Genero…' : 'Genera bozza'}</button>
-          <p className="muted hint">Ogni bozza include l’invito al passaparola con le regole della tua campagna.</p>
+          <button className="btn btn--peach" disabled={busy}>{busy ? 'Scrivo testo e grafica…' : out ? 'Genera di nuovo' : 'Genera post e grafica'}</button>
+          <p className="muted hint">Ogni contenuto include l’invito al passaparola con lo sconto e il credito della tua campagna.</p>
         </form>
         <div className="panel-c draft">
-          <div className="panel-h"><h2 className="mono">Bozza {out ? `· ${out.channel}` : ''}</h2>{out && <span className="mono muted">{out.source === 'ai' ? 'AI' : 'Template'}</span>}</div>
+          <div className="panel-h"><h2 className="mono">Testo {out ? `· ${out.channel}` : ''}</h2>{out && <span className="mono muted">{out.source === 'ai' ? 'Scritto con AI' : 'Bozza da modello'}</span>}</div>
           {out ? (
             <>
-              <pre className="draft-text">{out.text}</pre>
-              <button className="btn btn--sm" onClick={() => navigator.clipboard?.writeText(out.text).then(() => notify('Testo copiato'))}>Copia testo</button>
+              <pre className="draft-text">{full}</pre>
+              <button className="btn btn--sm" onClick={() => navigator.clipboard?.writeText(full).then(() => notify('Testo copiato'))}>Copia testo</button>
             </>
-          ) : <p className="muted">Scegli argomento, canale e tono, poi genera.</p>}
+          ) : <p className="muted">Scegli argomento, canale e tono, poi genera: ricevi il testo e la grafica coordinata.</p>}
         </div>
       </div>
+
+      {copy && (
+        <section className="panel-c gfx" aria-label="Grafica">
+          <div className={`gfx-stage ${dragging ? 'is-drop' : ''}`} onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
+            {dragging && <p className="gfx-drop-hint">Rilascia qui le immagini</p>}
+            <canvas ref={canvasRef} className={`gfx-canvas is-${gfx.format}`} role="img" aria-label={`Grafica: ${copy.headline}. ${copy.subline}`} />
+          </div>
+          <div className="gfx-side">
+            <div className="field"><span className="label mono">Formato</span>
+              <div className="chips">{Object.entries(FORMATS).map(([k, v]) => <button type="button" key={k} className={gfx.format === k ? 'is-on' : ''} onClick={() => setGfx({ ...gfx, format: k })}>{v.label} <small>{v.hint}</small></button>)}</div>
+            </div>
+            <div className="field"><span className="label mono">Stile</span>
+              <div className="chips">{Object.entries(LAYOUTS).map(([k, v]) => <button type="button" key={k} className={gfx.layout === k ? 'is-on' : ''} onClick={() => setGfx({ ...gfx, layout: k })}>{v}</button>)}</div>
+            </div>
+            <div className="field"><span className="label mono">Colori</span>
+              <div className="swatches">{Object.entries(PALETTES).map(([k, v]) => (
+                <button type="button" key={k} className={gfx.palette === k ? 'is-on' : ''} onClick={() => setGfx({ ...gfx, palette: k })} aria-label={v.label} title={v.label}>
+                  <i style={{ background: v.bg }} /><i style={{ background: k === 'energico' ? v.soft : v.accent }} />
+                </button>
+              ))}</div>
+            </div>
+            <div className="field"><label htmlFor="gx-h">Titolo</label><input id="gx-h" className="input" maxLength={60} value={copy.headline} onChange={(e) => setCopy({ ...copy, headline: e.target.value })} /></div>
+            <div className="field"><label htmlFor="gx-s">Sottotitolo</label><input id="gx-s" className="input" maxLength={110} value={copy.subline} onChange={(e) => setCopy({ ...copy, subline: e.target.value })} /></div>
+            <div className="grid2 gfx-row">
+              <div className="field"><label htmlFor="gx-c">Pulsante</label><input id="gx-c" className="input" maxLength={32} value={copy.cta} onChange={(e) => setCopy({ ...copy, cta: e.target.value })} /></div>
+              <div className="field"><label htmlFor="gx-b">Bollino</label><input id="gx-b" className="input" maxLength={12} value={copy.badge} onChange={(e) => setCopy({ ...copy, badge: e.target.value })} /></div>
+            </div>
+            <div className="field"><span className="label mono">Immagine</span>
+              <div className="chips">
+                {[['none', 'Nessuna'], ['upload', 'Le tue immagini'], ['create', 'Crea immagine']].map(([k, v]) => <button type="button" key={k} className={imgMode === k ? 'is-on' : ''} onClick={() => setMode(k)}>{v}</button>)}
+              </div>
+              {imgMode === 'upload' && (
+                <div className="img-lib">
+                  <label className={`img-drop ${dragging ? 'is-drop' : ''}`} onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>
+                    <input type="file" accept="image/*" multiple onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} hidden />
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg>
+                    <span><b>Carica foto</b> o trascinale qui</span>
+                  </label>
+                  {library.length > 0 && (
+                    <ul className="img-grid">
+                      {library.map((it) => (
+                        <li key={it.id} className={picked === it.id ? 'is-on' : ''}>
+                          <button type="button" onClick={() => useLibrary(it)} aria-label={`Usa ${it.name}`}><img src={it.url} alt="" /></button>
+                          <button type="button" className="img-del" onClick={() => removeLibrary(it)} aria-label={`Elimina ${it.name}`}>×</button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <p className="muted hint">Le immagini restano nel tuo browser: non vengono caricate su nessun server.</p>
+                </div>
+              )}
+              {imgMode === 'create' && (
+                <div className="img-art">
+                  <div className="chips">{Object.entries(ART_THEMES).map(([k, v]) => <button type="button" key={k} className={art.theme === k ? 'is-on' : ''} onClick={() => setArt({ ...art, theme: k })}>{v}</button>)}</div>
+                  <div className="gfx-photo">
+                    <button type="button" className="btn btn--sm" onClick={() => setArt({ ...art, seed: art.seed + 1 })}>Rigenera</button>
+                    <button type="button" className="btn btn--sm" onClick={() => setArt({ ...art, palette: art.palette ? null : gfx.palette === 'caldo' ? 'elegante' : 'caldo' })}>{art.palette ? 'Colori della grafica' : 'Colori a contrasto'}</button>
+                    <button type="button" className="btn btn--sm" onClick={saveArt} disabled={!photo}>Salva nelle tue immagini</button>
+                  </div>
+                </div>
+              )}
+            </div>
+            <button className="btn btn--peach" onClick={() => { downloadCanvas(canvasRef.current, fileName); notify('Grafica scaricata'); }}>Scarica PNG</button>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
+// ── Abbonamento (Stripe Checkout) ──────────────────────────────────────
+const PLAN_FEATS = {
+  starter: ['Motore passaparola base', 'Dashboard di tracking', 'Tool AI per contenuti', 'Brand Hub essenziale'],
+  professional: ['Tutto di Starter', 'Analytics avanzati', 'Gamification completa', 'Supporto prioritario'],
+  allinone: ['Contenuti gestiti dal team', 'Social media management', 'Graphic design dedicato', 'Account manager personale'],
+};
+
+export function Billing() {
+  const { notify, refresh } = useApp();
+  const { data, error } = useData('/billing');
+  const [busy, setBusy] = useState('');
+  const [params, setParams] = useState(() => new URLSearchParams(window.location.search));
+
+  // Ritorno da Stripe: conferma il pagamento e pulisce l'indirizzo
+  useEffect(() => {
+    const esito = params.get('esito');
+    if (!esito) return;
+    const clean = () => { window.history.replaceState(null, '', '/app/abbonamento'); setParams(new URLSearchParams()); };
+    if (esito === 'annullato') { notify('Pagamento annullato: nessun addebito', 'bad'); clean(); return; }
+    api.get(`/billing/confirm?session_id=${encodeURIComponent(params.get('session_id') || '')}`)
+      .then((r) => { notify(r.ok ? 'Abbonamento attivato. Grazie!' : 'Pagamento in verifica'); refresh(); })
+      .catch((e) => notify(e.message, 'bad'))
+      .finally(clean);
+  }, [params, notify, refresh]);
+
+  if (error) return <p className="error">{error}</p>;
+  if (!data) return <Loading />;
+
+  async function checkout(plan) {
+    setBusy(plan);
+    try { window.location.assign((await api.post('/billing/checkout', { plan })).url); }
+    catch (e) { notify(e.message, 'bad'); setBusy(''); }
+  }
+  async function portal() {
+    setBusy('portal');
+    try { window.location.assign((await api.post('/billing/portal')).url); }
+    catch (e) { notify(e.message, 'bad'); setBusy(''); }
+  }
+  const active = data.status === 'active';
+
+  return (
+    <>
+      <Head k={active ? 'Abbonamento attivo' : 'Scegli il piano e attivalo in un minuto'} title="Abbonamento">
+        {data.has_portal && <button className="btn btn--sm" onClick={portal} disabled={busy === 'portal'}>Gestisci fatture e carta</button>}
+      </Head>
+      {!data.configured && <div className="notice">I pagamenti non sono ancora attivi su questa installazione. I piani restano consultabili.</div>}
+      {data.configured && data.test_mode && (
+        <div className="notice">Modalità di prova: paga con la carta <b className="mono">4242 4242 4242 4242</b>, una data futura e un CVC qualsiasi. Nessun addebito reale.</div>
+      )}
+      <div className="bill-plans">
+        {data.plans.map((p) => {
+          const current = data.plan === p.id && active;
+          return (
+            <article key={p.id} className={`panel-c bill-plan ${p.id === 'professional' ? 'is-featured' : ''} ${current ? 'is-current' : ''}`}>
+              <h2>{p.name.replace('Biboost ', '')}</h2>
+              <p className="bill-price">{euro(p.cents)}<small>/mese</small></p>
+              <ul>{PLAN_FEATS[p.id].map((f) => <li key={f}>{f}</li>)}</ul>
+              {current
+                ? <span className="bill-current">Il tuo piano attuale</span>
+                : <button className="btn btn--peach" disabled={!data.configured || Boolean(busy)} onClick={() => checkout(p.id)}>{busy === p.id ? 'Apertura pagamento…' : active ? `Passa a ${p.name.replace('Biboost ', '')}` : `Attiva ${p.name.replace('Biboost ', '')}`}</button>}
+            </article>
+          );
+        })}
+      </div>
+      <p className="muted bill-note">Pagamento sicuro con Stripe. Disdici quando vuoi dal portale fatture.</p>
     </>
   );
 }

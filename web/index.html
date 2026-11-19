@@ -2,16 +2,91 @@
 <html lang="it">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Biboost — Il passaparola diventa crescita</title>
-    <meta name="description" content="Biboost trasforma i clienti fedeli delle PMI in Ambassador: passaparola tracciato, ricompense automatiche, un unico ecosistema digitale." />
+    <title>Biboost · Programma Ambassador e passaparola per PMI</title>
+    <meta name="description" content="Biboost trasforma i clienti fedeli della tua attività in Ambassador: link personali tracciati, ricompense automatiche, sito e contenuti in un'unica piattaforma. Costo per nuovo cliente da €100 a €20." />
+    <meta name="theme-color" content="#13254a" />
+    <link rel="canonical" href="__SITE_URL__/" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="it_IT" />
+    <meta property="og:site_name" content="Biboost" />
+    <meta property="og:title" content="Biboost · Chi ti ama ti fa crescere" />
+    <meta property="og:description" content="Il programma Ambassador per le PMI: i clienti fedeli portano nuovi clienti, con link tracciati e ricompense automatiche." />
+    <meta property="og:url" content="__SITE_URL__/" />
+    <meta property="og:image" content="__SITE_URL__/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Biboost: chi ti ama ti fa crescere" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Biboost · Chi ti ama ti fa crescere" />
+    <meta name="twitter:description" content="Il programma Ambassador per le PMI: i clienti fedeli portano nuovi clienti." />
+    <meta name="twitter:image" content="__SITE_URL__/og.png" />
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Barlow+Condensed:wght@500;600;700&family=Caveat:wght@600&display=swap" rel="stylesheet" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "__SITE_URL__/#org",
+            "name": "Biboost",
+            "url": "__SITE_URL__/",
+            "logo": "__SITE_URL__/apple-touch-icon.png",
+            "slogan": "Chi ti ama ti fa crescere"
+          },
+          {
+            "@type": "SoftwareApplication",
+            "name": "Biboost",
+            "applicationCategory": "BusinessApplication",
+            "operatingSystem": "Web",
+            "inLanguage": "it",
+            "description": "Piattaforma di passaparola strutturato per PMI: programma Ambassador con link tracciati, ricompense automatiche, Brand Hub e contenuti AI.",
+            "publisher": { "@id": "__SITE_URL__/#org" },
+            "offers": [
+              { "@type": "Offer", "name": "Starter", "price": "99", "priceCurrency": "EUR", "category": "subscription" },
+              { "@type": "Offer", "name": "Professional", "price": "199", "priceCurrency": "EUR", "category": "subscription" },
+              { "@type": "Offer", "name": "All-in-One", "price": "599", "priceCurrency": "EUR", "category": "subscription" }
+            ]
+          }
+        ]
+      }
+    </script>
+    <style>
+      /* Guscio statico: visibile prima che parta React e per chi legge l'HTML senza JavaScript */
+      html, body { margin: 0; background: #13254a; }
+      .shell { min-height: 100vh; color: #f5f7fb; font-family: Outfit, system-ui, sans-serif; }
+      .shell-tiles { position: fixed; inset: 10px; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(6, 1fr); gap: 4px; }
+      .shell-tiles i { border-radius: 10px; background: #172b55; box-shadow: inset 0 0 0 1px rgba(245, 247, 251, 0.07); }
+      @media (max-width: 720px) { .shell-tiles { grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(8, 1fr); gap: 3px; } .shell-tiles i { border-radius: 8px; } }
+      .shell-more { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main class="shell">
+        <div class="shell-tiles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="shell-more">
+          <h1>Biboost: il programma Ambassador che trasforma i clienti fedeli in nuovi clienti per le PMI</h1>
+          <p>Chi ti ama ti fa crescere.</p>
+          <h2>Il programma Ambassador per le PMI</h2>
+          <p>Biboost trasforma i clienti fedeli in Ambassador: ognuno riceve un link personale da condividere su WhatsApp e social. L'amico prenota con lo sconto, chi consiglia riceve un credito spendibile solo presso la tua attività. Passaparola tracciato, ricompense automatiche, sito e contenuti in un unico ecosistema.</p>
+          <h2>Come funziona</h2>
+          <ol><li>Adesione</li><li>Attivazione dei clienti fedeli</li><li>Condivisione del link</li><li>Conversione tracciata</li><li>Ricompensa automatica</li><li>Ottimizzazione con l'AI</li></ol>
+          <h2>Caso studio: un mese da Beauty Star Center</h2>
+          <p>100 clienti fedeli invitati, 40 Ambassador attivi, 300 click, 25 nuovi clienti. Costo per nuovo cliente da €100 a €20.</p>
+          <h2>Piani</h2>
+          <ul><li>Starter: €99 al mese</li><li>Professional: €199 al mese</li><li>All-in-One: €599 al mese</li></ul>
+          <p><a href="/demo">Prova la demo</a> · <a href="/accedi">Accedi</a> · <a href="/registrati">Crea un account</a></p>
+        </div>
+      </main>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

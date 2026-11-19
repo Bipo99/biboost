@@ -1,3 +1,4 @@
+import { usePageMeta } from '../ui/meta.js';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api, euro, dateIt } from '../api.js';
@@ -9,6 +10,7 @@ const BadgeIcon = () => (
 );
 
 export default function Ambassador() {
+  usePageMeta({ title: 'Il tuo passaparola', noindex: true });
   const { token } = useParams();
   const [d, setD] = useState(null);
   const [error, setError] = useState('');
@@ -16,7 +18,7 @@ export default function Ambassador() {
 
   useEffect(() => { api.get(`/ambassador/${encodeURIComponent(token)}`).then(setD).catch((e) => setError(e.message)); }, [token]);
 
-  if (error) return <div className="page"><main className="offer"><div className="offer-card offer-done" role="alert"><p className="mono" style={{ color: 'var(--peach)' }}>[ Profilo non trovato ]</p><h2>Link personale non valido.</h2></div></main></div>;
+  if (error) return <div className="page"><main className="offer"><div className="offer-card offer-done" role="alert"><h2>Link personale non valido.</h2></div></main></div>;
   if (!d) return <div className="page"><main className="offer"><p className="mono">Caricamento…</p></main></div>;
 
   const link = `${location.origin}${d.link_path}`;
@@ -35,7 +37,6 @@ export default function Ambassador() {
       <main className="amb">
         <section className="amb-hero">
           <div className="card">
-            <p className="mono" style={{ color: 'var(--frost)' }}>[ Il tuo passaparola ]</p>
             <h1 className="amb-hello">Ciao <em>{first}</em>.</h1>
             <p style={{ color: 'var(--ice-dim)', margin: 0 }}>Ogni amico che prenota con il tuo link ti regala {euro(d.campaign.reward_cents)} da spendere da {d.business.name}. Loro hanno il {d.campaign.discount_pct}% di sconto.</p>
             <div className="linkbox">

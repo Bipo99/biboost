@@ -22,8 +22,7 @@ export function DemoForm() {
   if (status === 'sent') {
     return (
       <div className="demo-form demo-sent" role="status">
-        <p className="mono">[ Richiesta ricevuta ]</p>
-        <p>Grazie! Ti ricontattiamo entro 24 ore lavorative.</p>
+        <p><b>Richiesta ricevuta, grazie!</b> Ti ricontattiamo entro 24 ore lavorative.</p>
       </div>
     );
   }

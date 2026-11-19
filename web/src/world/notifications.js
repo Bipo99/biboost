@@ -56,8 +56,8 @@ const CLICK_MSGS = [
 ];
 const ALL = [...MESSAGES, ...CLICK_MSGS];
 
-const AVATAR = ['#f2a48c', '#8cc9d3', '#b7a6e0', '#9fd7b4', '#f3cf8a', '#9ab8e8', '#e8a7c3'];
-const INK = '#0f2a2c', DIM = '#4a6569', MUTE = '#7d9396', PEACH = '#e07a5a', TEAL = '#2f7f8b';
+const AVATAR = ['#ff9d8f', '#a9b9d6', '#b7a6e0', '#9fd7b4', '#f3cf8a', '#9ab8e8', '#e8a7c3'];
+const INK = '#13254a', DIM = '#4a5875', MUTE = '#7a879e', PEACH = '#f2665a', TEAL = '#2c4c8c';
 
 function drawAtlas() {
   const c = document.createElement('canvas');
@@ -70,22 +70,22 @@ function drawAtlas() {
     g.translate(x, y);
     const cold = m.style === 'cold';
     // card con ombra morbida e offset
-    g.shadowColor = 'rgba(15, 42, 44, 0.16)';
+    g.shadowColor = 'rgba(19, 37, 74, 0.16)';
     g.shadowBlur = 14;
     g.shadowOffsetY = 5;
-    g.fillStyle = cold ? '#eef2f3' : '#ffffff';
+    g.fillStyle = cold ? '#eef2f8' : '#ffffff';
     g.beginPath();
     g.roundRect(PAD, PAD - 4, W - PAD * 2, H - PAD * 2, 26);
     g.fill();
     g.shadowColor = 'transparent';
-    g.strokeStyle = m.style === 'credit' ? 'rgba(224, 122, 90, 0.55)' : 'rgba(15, 42, 44, 0.08)';
+    g.strokeStyle = m.style === 'credit' ? 'rgba(242, 102, 90, 0.55)' : 'rgba(19, 37, 74, 0.08)';
     g.lineWidth = 2;
     g.stroke();
     // avatar
     const ax = PAD + 50, ay = H / 2 - 4, ar = 30;
     g.beginPath();
     g.arc(ax, ay, ar, 0, Math.PI * 2);
-    if (cold) g.fillStyle = '#b9c6c8';
+    if (cold) g.fillStyle = '#bcc5d6';
     else if (m.style === 'system' || m.style === 'credit') g.fillStyle = m.style === 'credit' ? PEACH : TEAL;
     else g.fillStyle = AVATAR[(m.name.charCodeAt(0) + m.name.length) % AVATAR.length];
     g.fill();
@@ -107,7 +107,7 @@ function drawAtlas() {
     g.beginPath(); g.arc(bx, by, 13, 0, Math.PI * 2);
     g.fillStyle = '#fff'; g.fill();
     g.beginPath(); g.arc(bx, by, 10.5, 0, Math.PI * 2);
-    g.fillStyle = cold ? '#9aa9ab' : m.icon === 'heart' || m.icon === 'coin' ? PEACH : TEAL;
+    g.fillStyle = cold ? '#9aa5b8' : m.icon === 'heart' || m.icon === 'coin' ? PEACH : TEAL;
     g.fill();
     drawIcon(g, m.icon, bx, by);
     // testi
@@ -160,7 +160,7 @@ function drawIcon(g, icon, x, y) {
  * @param {{ camera: THREE.PerspectiveCamera, coarse: boolean, reducedMotion: boolean }} o
  */
 export function createNotifications({ camera, coarse, reducedMotion }) {
-  const SLOTS = 2; // meno card, mai ripetute, mai accavallate
+  const SLOTS = 1; // meno card, mai ripetute, mai accavallate
   const geo = new THREE.InstancedBufferGeometry();
   const quad = new THREE.PlaneGeometry(1, 1);
   geo.index = quad.index;
@@ -173,7 +173,7 @@ export function createNotifications({ camera, coarse, reducedMotion }) {
 
   const fontsReady = document.fonts?.load ? Promise.all([document.fonts.load('600 24px "Inter Tight"'), document.fonts.load('400 22px "Inter Tight"')]).catch(() => {}) : Promise.resolve();
   const ready = Promise.race([fontsReady, new Promise((r) => setTimeout(r, 1500))]); // non aspettare all'infinito il font
-  const uniforms = { uAtlas: { value: null }, uAspect: { value: W / H }, uHaze: { value: new THREE.Color('#2a0d48') } };
+  const uniforms = { uAtlas: { value: null }, uAspect: { value: W / H }, uHaze: { value: new THREE.Color('#eef1f6') } };
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: false, uniforms,
     vertexShader: `

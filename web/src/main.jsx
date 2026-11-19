@@ -1,27 +1,58 @@
 import React, { Suspense, lazy } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Routes, Route, Link } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
 import './styles/base.css';
+import { usePageMeta } from './ui/meta.js';
+
+// Dopo un nuovo deploy una scheda già aperta può chiedere pezzi della versione precedente:
+// invece dello schermo bianco ricarica una volta la pagina (al massimo ogni 30 secondi).
+window.addEventListener('vite:preloadError', (e) => {
+  try {
+    const last = Number(sessionStorage.getItem('bb-reload') || 0);
+    if (Date.now() - last < 30_000) return;
+    sessionStorage.setItem('bb-reload', String(Date.now()));
+  } catch { /* storage non disponibile: ricarica comunque */ }
+  e.preventDefault();
+  window.location.reload();
+});
+
 const Home = lazy(() => import('./pages/Home.jsx'));
 
 // Le pagine si caricano solo quando servono (la home resta leggera)
-const pages = import.meta.glob('./pages/{Auth,Referral,Ambassador}.jsx');
+const pages = import.meta.glob('./pages/{Auth,Referral,Ambassador,Demo,Admin}.jsx');
 const apps = import.meta.glob('./app/App.jsx');
 const page = (loader) => (loader ? lazy(loader) : null);
 
 const Auth = page(pages['./pages/Auth.jsx']);
 const Referral = page(pages['./pages/Referral.jsx']);
 const Ambassador = page(pages['./pages/Ambassador.jsx']);
+const Demo = page(pages['./pages/Demo.jsx']);
+const Admin = page(pages['./pages/Admin.jsx']);
 const Dashboard = page(apps['./app/App.jsx']);
 
 function NotFound() {
+  usePageMeta({ title: 'Pagina non trovata', noindex: true });
   return (
-    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', textAlign: 'center', padding: 24 }}>
-      <div>
-        <p className="mono" style={{ color: 'var(--peach)' }}>[ 404 ]</p>
-        <h1 style={{ fontFamily: 'var(--display)', fontWeight: 400, fontSize: 56, margin: '12px 0 24px' }}>Qui c’è solo ghiaccio.</h1>
-        <Link to="/" className="btn">Torna a Biboost</Link>
+    <main className="nf">
+      <p className="nf-code" aria-hidden="true">404</p>
+      <h1>Questa pagina non esiste.</h1>
+      <p>Forse il link è vecchio o c’è un errore di battitura. Il passaparola, però, funziona ancora.</p>
+      <div className="nf-actions">
+        <Link to="/" className="btn btn--peach">Torna a Biboost</Link>
+        <Link to="/demo" className="btn nf-ghost">Prova la demo</Link>
       </div>
+    </main>
+  );
+}
+
+// Caricamento: sulla home la stessa griglia navy del primo fotogramma, altrove un fondo neve neutro
+function Boot() {
+  const { pathname } = useLocation();
+  if (pathname !== '/') return <div className="boot boot--light" role="status"><span className="sr-only">Caricamento…</span></div>;
+  return (
+    <div className="boot" role="status">
+      <span className="sr-only">Caricamento…</span>
+      <div className="shell-tiles" aria-hidden="true">{Array.from({ length: 48 }, (_, i) => <i key={i} />)}</div>
     </div>
   );
 }
@@ -31,12 +62,14 @@ const el = (C, props) => (C ? <C {...props} /> : <NotFound />);
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <Suspense fallback={<div className="mono" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center' }}>Biboost…</div>}>
+      <Suspense fallback={<Boot />}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/accedi" element={el(Auth, { mode: 'login' })} />
           <Route path="/registrati" element={el(Auth, { mode: 'register' })} />
           <Route path="/app/*" element={el(Dashboard)} />
+          <Route path="/demo" element={el(Demo)} />
+          <Route path="/admin" element={el(Admin)} />
           <Route path="/r/:slug/:code" element={el(Referral)} />
           <Route path="/a/:token" element={el(Ambassador)} />
           <Route path="*" element={<NotFound />} />

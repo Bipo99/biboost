@@ -1,3 +1,4 @@
+import { usePageMeta } from '../ui/meta.js';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
@@ -8,6 +9,7 @@ const DEMO = { email: 'demo@beautystar.it', password: 'demo1234' };
 
 export default function Auth({ mode }) {
   const nav = useNavigate();
+  usePageMeta({ title: mode === 'login' ? 'Accedi' : 'Crea il tuo account', noindex: true });
   const [params] = useSearchParams();
   const isLogin = mode === 'login';
   const [form, setForm] = useState(() => (isLogin && params.get('demo') ? { ...DEMO } : { email: '', password: '', name: '', sector: '' }));
@@ -43,7 +45,6 @@ export default function Auth({ mode }) {
         </section>
         <section className="auth-form">
           <form onSubmit={submit}>
-            <p className="mono" style={{ color: 'var(--frost)', margin: 0 }}>[ Area PMI ]</p>
             <h1>{isLogin ? 'Bentornati.' : 'Attiva Biboost.'}</h1>
             <p className="sub">{isLogin ? 'Entra nella dashboard del tuo passaparola.' : `Piano ${({ starter: 'Starter', professional: 'Professional', allinone: 'All-in-One' })[params.get('piano')] || 'Professional'} · configura la tua prima campagna in 2 minuti.`}</p>
             {!isLogin && (
@@ -58,8 +59,8 @@ export default function Auth({ mode }) {
             <button className="btn btn--peach" disabled={busy}>{busy ? 'Attendi…' : isLogin ? 'Entra' : 'Crea account'}</button>
             {isLogin && (
               <div className="demo-hint">
-                <span>Account demo: Beauty Star Center</span>
-                <button type="button" className="btn btn--sm" onClick={() => setForm({ ...DEMO })}>Usa demo</button>
+                <span>Vuoi solo guardarti intorno? Demo personale di Beauty Star Center</span>
+                <Link className="btn btn--sm" to="/demo">Apri la demo</Link>
               </div>
             )}
             <p className="alt">{isLogin ? 'Non hai un account? ' : 'Hai già un account? '}<Link to={isLogin ? '/registrati' : '/accedi'}>{isLogin ? 'Registrati' : 'Accedi'}</Link></p>

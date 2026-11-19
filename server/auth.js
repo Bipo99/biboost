@@ -59,7 +59,7 @@ export function clearSessionCookie(res) {
 }
 
 export function requireBusiness(db) {
-  const stmt = db.prepare('SELECT id, name, slug, email, plan, sector, created_at FROM businesses WHERE id = ?');
+  const stmt = db.prepare('SELECT id, name, slug, email, plan, sector, created_at, demo_kind, subscription_status FROM businesses WHERE id = ?');
   return (req, res, next) => {
     const id = readSession(parseCookies(req.headers.cookie)[COOKIE]);
     const business = id ? stmt.get(id) : null;
@@ -75,4 +75,36 @@ export function randomToken(bytes = 18) {
 
 export function ipHash(ip = '') {
   return crypto.createHmac('sha256', SECRET).update(String(ip)).digest('hex').slice(0, 32);
+}
+
+// ── Pannello admin: password unica da ADMIN_PASSWORD, cookie firmato separato (8 ore) ──
+const ADMIN_COOKIE = 'bb_admin';
+const ADMIN_AGE_S = 60 * 60 * 8;
+
+export function checkAdminPassword(pw) {
+  const ref = process.env.ADMIN_PASSWORD;
+  if (!ref) return null; // pannello disattivato
+  const a = crypto.createHash('sha256').update(String(pw)).digest();
+  const b = crypto.createHash('sha256').update(ref).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+export function setAdminCookie(res) {
+  const exp = Math.floor(Date.now() / 1000) + ADMIN_AGE_S;
+  const payload = `admin.${exp}`;
+  const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `${ADMIN_COOKIE}=${payload}.${sign(payload)}; HttpOnly; SameSite=Strict; Path=/api/admin; Max-Age=${ADMIN_AGE_S}${secure}`);
+}
+
+export function clearAdminCookie(res) {
+  res.setHeader('Set-Cookie', `${ADMIN_COOKIE}=; HttpOnly; SameSite=Strict; Path=/api/admin; Max-Age=0`);
+}
+
+export function requireAdmin(req, res, next) {
+  if (!process.env.ADMIN_PASSWORD) return res.status(503).json({ error: 'Pannello admin non configurato' });
+  const [who, exp, sig] = String(parseCookies(req.headers.cookie)[ADMIN_COOKIE] || '').split('.');
+  const expected = who && exp ? sign(`${who}.${exp}`) : '';
+  const ok = who === 'admin' && sig && sig.length === expected.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected)) && Number(exp) > Date.now() / 1000;
+  if (!ok) return res.status(401).json({ error: 'Accesso admin richiesto' });
+  next();
 }

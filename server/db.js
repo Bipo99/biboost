@@ -77,10 +77,29 @@ CREATE INDEX IF NOT EXISTS idx_leads_amb ON leads(ambassador_id, status);
 CREATE INDEX IF NOT EXISTS idx_tx_amb ON wallet_tx(ambassador_id);
 `;
 
+// Colonne aggiunte dopo la prima versione: migrate in modo idempotente sui DB esistenti.
+const MIGRATIONS = {
+  businesses: {
+    // 0 = cliente reale · 1 = demo pubblica (Beauty Star Center) · 2 = sandbox personale di un visitatore
+    demo_kind: 'INTEGER NOT NULL DEFAULT 0',
+    subscription_status: 'TEXT',          // null | active | canceled
+    stripe_customer_id: 'TEXT',
+    stripe_subscription_id: 'TEXT',
+  },
+  demo_requests: {
+    handled: 'INTEGER NOT NULL DEFAULT 0',
+  },
+};
+
 export function openDb(path = ':memory:') {
   const db = new DatabaseSync(path);
-  db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
+  db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 3000;');
   db.exec(SCHEMA);
+  for (const [table, cols] of Object.entries(MIGRATIONS)) {
+    const have = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
+    for (const [col, def] of Object.entries(cols)) if (!have.has(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_biz_demo ON businesses(demo_kind, created_at)');
   return db;
 }
 
