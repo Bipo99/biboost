@@ -8,8 +8,22 @@ import { createAmbassador } from './engine.js';
 import { levelFor } from './levels.js';
 
 const RESET_MS = 2 * 60 * 60 * 1000;
+// Account cliente della demo pubblica: password pubblicata, quindi confinato alle attività demo
+export const DEMO_CUSTOMER_EMAIL = 'maria@demo.it';
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const pub = (c) => ({ id: c.id, name: c.name, email: c.email });
+
+function guardDemo(db, customerId, businessId) {
+  if (!customerId) return;
+  const c = db.prepare('SELECT email FROM customers WHERE id = ?').get(customerId);
+  const b = db.prepare('SELECT demo_kind FROM businesses WHERE id = ?').get(businessId);
+  if (c?.email === DEMO_CUSTOMER_EMAIL && !b?.demo_kind) throw new HttpError(403, 'L’account demo funziona solo con l’attività demo');
+}
+
+const hasActivity = (db, ambassadorId) => Boolean(db.prepare(`
+  SELECT 1 WHERE EXISTS (SELECT 1 FROM clicks WHERE ambassador_id = ?1)
+    OR EXISTS (SELECT 1 FROM leads WHERE ambassador_id = ?1)
+    OR EXISTS (SELECT 1 FROM wallet_tx WHERE ambassador_id = ?1)`).get(ambassadorId));
 
 function claimable(db, token, customerId) {
   const amb = db.prepare('SELECT id, business_id, customer_id FROM ambassadors WHERE token = ?').get(String(token));
@@ -20,8 +34,13 @@ function claimable(db, token, customerId) {
 
 function linkAmbassador(db, customerId, amb) {
   if (amb.customer_id === customerId) return;
+  guardDemo(db, customerId, amb.business_id);
   const other = db.prepare('SELECT id FROM ambassadors WHERE business_id = ? AND customer_id = ?').get(amb.business_id, customerId);
-  if (other) throw new HttpError(409, 'Sei già ambassador di questa attività con un altro profilo');
+  if (other) {
+    // Profilo creato con l'iscrizione e mai usato: lascia il posto a quello vero (con credito e storico)
+    if (hasActivity(db, other.id)) throw new HttpError(409, 'Sei già ambassador di questa attività con un altro profilo: chiedi all’attività di unirli');
+    db.prepare('DELETE FROM ambassadors WHERE id = ?').run(other.id);
+  }
   db.prepare('UPDATE ambassadors SET customer_id = ? WHERE id = ?').run(customerId, amb.id);
 }
 
@@ -56,6 +75,7 @@ export function claimToken(db, customerId, token) {
 export function joinBusiness(db, customerId, slug) {
   const biz = db.prepare('SELECT id FROM businesses WHERE slug = ?').get(String(slug).toLowerCase());
   if (!biz) throw new HttpError(404, 'Attività non trovata');
+  guardDemo(db, customerId, biz.id);
   const have = db.prepare('SELECT * FROM ambassadors WHERE business_id = ? AND customer_id = ?').get(biz.id, customerId);
   if (have) return have;
   const c = db.prepare('SELECT name, email FROM customers WHERE id = ?').get(customerId);
@@ -102,10 +122,15 @@ export function finishReset(db, token, password) {
 }
 
 /** Il titolare genera un link di reset per un suo ambassador che ha un account. */
+// Limiti: mai dalle attività demo (credenziali pubbliche) e mai se l'account è usato anche con altre attività,
+// perché il link darebbe al titolare l'accesso a dati non suoi.
 export function resetLinkFor(db, businessId, ambassadorId) {
+  if (db.prepare('SELECT demo_kind FROM businesses WHERE id = ?').get(businessId)?.demo_kind) throw new HttpError(403, 'Non disponibile nella demo');
   const row = db.prepare(`
-    SELECT c.email FROM ambassadors a JOIN customers c ON c.id = a.customer_id
+    SELECT c.id, c.email FROM ambassadors a JOIN customers c ON c.id = a.customer_id
     WHERE a.id = ? AND a.business_id = ?`).get(ambassadorId, businessId);
   if (!row) throw new HttpError(404, 'Questo ambassador non ha ancora un account');
+  const elsewhere = db.prepare('SELECT COUNT(*) n FROM ambassadors WHERE customer_id = ? AND business_id != ?').get(row.id, businessId).n;
+  if (elsewhere) throw new HttpError(409, 'Il cliente usa l’accesso anche con altre attività: deve usare “Password dimenticata”');
   return startReset(db, row.email).token;
 }

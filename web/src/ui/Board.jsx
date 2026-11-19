@@ -74,7 +74,7 @@ export default function Board({ data, top = null }) {
             <div><strong>{g.points_month.toLocaleString('it-IT')}</strong><span>punti questo mese</span></div>
             {g.rank && <div><strong>{g.rank}°</strong><span>in classifica</span></div>}
           </div>
-          <p className="pts-rule">Click <b>+1</b> · Prenotazione <b>+10</b> · Amico cliente <b>+50</b></p>
+          <p className="pts-rule">Click <b>+1</b> (fino a 50 al mese) · Prenotazione <b>+10</b> · Amico cliente <b>+50</b></p>
           <h3 className="card-st">Sfide del mese <span>{doneCount}/{g.challenges.length}</span></h3>
           <ul className="challenges">
             {g.challenges.map((ch) => (

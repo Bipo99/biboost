@@ -2,6 +2,8 @@
 import { HttpError } from './util.js';
 
 export const POINTS = { click: 1, lead: 10, conversion: 50 };
+// Tetto mensile ai punti da click (facili da gonfiare): la classifica premia prenotazioni e clienti veri
+export const CLICK_CAP_MONTH = 50;
 const TOP = 10;
 const CHALLENGES = [
   { id: 'clicks', label: 'Fai aprire il tuo link 5 volte', goal: 5 },
@@ -21,12 +23,12 @@ export const shortName = (name) => {
   return rest.length ? `${first} ${rest.at(-1)[0].toUpperCase()}.` : first;
 };
 
-const score = (r) => r.clicks * POINTS.click + r.leads * POINTS.lead + r.conversions * POINTS.conversion;
+const score = (r, cap = Infinity) => Math.min(r.clicks * POINTS.click, cap) + r.leads * POINTS.lead + r.conversions * POINTS.conversion;
 
 const COUNTS = `
   SELECT a.id, a.name,
     (SELECT COUNT(*) FROM clicks c WHERE c.ambassador_id = a.id AND c.created_at >= ?1) AS clicks,
-    (SELECT COUNT(*) FROM leads l WHERE l.ambassador_id = a.id AND l.created_at >= ?1) AS leads,
+    (SELECT COUNT(*) FROM leads l WHERE l.ambassador_id = a.id AND l.status != 'rejected' AND l.created_at >= ?1) AS leads,
     (SELECT COUNT(*) FROM leads l WHERE l.ambassador_id = a.id AND l.status = 'converted' AND l.converted_at >= ?1) AS conversions
   FROM ambassadors a`;
 
@@ -42,7 +44,7 @@ export function gameFor(db, ambassadorId, now = new Date()) {
   let rank = null;
   if (campaign.leaderboard_on !== 0) {
     const rows = db.prepare(`${COUNTS} WHERE a.business_id = ?2`).all(since, amb.business_id)
-      .map((r) => ({ id: r.id, name: r.name, points: score(r) }))
+      .map((r) => ({ id: r.id, name: r.name, points: score(r, CLICK_CAP_MONTH) }))
       .filter((r) => r.points > 0)
       .sort((a, b) => b.points - a.points || a.id - b.id);
     const row = (r, i) => ({ rank: i + 1, name: shortName(r.name), points: r.points, me: r.id === amb.id });
@@ -54,7 +56,7 @@ export function gameFor(db, ambassadorId, now = new Date()) {
 
   return {
     points_total: score(total),
-    points_month: score(month),
+    points_month: score(month, CLICK_CAP_MONTH),
     rank,
     leaderboard,
     prize: campaign.monthly_prize ?? null,

@@ -56,3 +56,10 @@ export function rateLimit({ windowMs = 60_000, max = 20 } = {}) {
     next();
   };
 }
+
+/** Base URL da mettere nei link inviati per email: in produzione SOLO PUBLIC_URL (l'header Host è falsificabile). */
+export function trustedBaseUrl(req) {
+  if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/$/, '');
+  if (process.env.NODE_ENV === 'production') return null;
+  return `${req.protocol}://${req.get('host')}`;
+}

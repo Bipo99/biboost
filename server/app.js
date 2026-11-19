@@ -13,7 +13,7 @@ import * as C from './customers.js';
 import { createSandbox, sandboxExpiry, resetPublicDemo, SANDBOX_DOMAIN } from './demo.js';
 import { sendLater, mails, mailConfigured } from './mailer.js';
 import * as B from './billing.js';
-import { HttpError, pick, rateLimit } from './util.js';
+import { HttpError, pick, rateLimit, trustedBaseUrl } from './util.js';
 import * as E from './engine.js';
 import { generateContent } from './content.js';
 
@@ -251,7 +251,9 @@ export function createApp({ dbPath = ':memory:', db = openDb(dbPath), limits = t
   api.post('/cliente/forgot', authLimit, wrap((req, res) => {
     const d = pick(req.body, { email: { required: true, lower: true, max: 120 } });
     const r = C.startReset(db, d.email);
-    if (r) sendLater(mails.customerReset(r.customer, `${baseUrl(req)}/cliente/reset?t=${encodeURIComponent(r.token)}`));
+    const base = trustedBaseUrl(req);
+    if (r && base) sendLater(mails.customerReset(r.customer, `${base}/cliente/reset?t=${encodeURIComponent(r.token)}`));
+    else if (r) console.warn('[cliente] reset password non inviato: imposta PUBLIC_URL in produzione');
     res.json({ ok: true });
   }));
   api.post('/cliente/reset', authLimit, wrap((req, res) => {

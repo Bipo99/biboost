@@ -6,9 +6,10 @@
 import crypto from 'node:crypto';
 import * as E from './engine.js';
 import { hashPassword } from './auth.js';
+import { DEMO_CUSTOMER_EMAIL } from './customers.js';
 
 export const DEMO_LOGIN = { email: 'demo@beautystar.it', password: 'demo1234' };
-export const DEMO_CUSTOMER = { name: 'Maria Rossi', email: 'maria@demo.it', password: 'demo1234' };
+export const DEMO_CUSTOMER = { name: 'Maria Rossi', email: DEMO_CUSTOMER_EMAIL, password: 'demo1234' };
 export const SANDBOX_DOMAIN = 'sandbox.biboost.it';
 const TTL_H = Number(process.env.SANDBOX_TTL_H || 48);
 
@@ -77,18 +78,27 @@ export function seedBeautyStar(db, { kind, slug, email, password, mariaToken = n
 export function resetPublicDemo(db) {
   db.prepare('DELETE FROM businesses WHERE demo_kind = 1 OR email = ?').run(DEMO_LOGIN.email);
   const biz = seedBeautyStar(db, { kind: 1, slug: 'bsc', ...DEMO_LOGIN, mariaToken: 'demo-maria' });
+  ensureDemoCustomer(db);
+  return biz;
+}
+
+/** Account cliente demo collegato a Maria Rossi della demo pubblica (idempotente). */
+export function ensureDemoCustomer(db) {
   // Account cliente demo (area /cliente): sopravvive ai reset, viene ricollegato a Maria e la password ripristinata
   db.prepare(`INSERT INTO customers (name, email, password_hash) VALUES (?,?,?)
     ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash, reset_hash = NULL, reset_exp = NULL`)
     .run(DEMO_CUSTOMER.name, DEMO_CUSTOMER.email, hashPassword(DEMO_CUSTOMER.password));
   const cid = db.prepare('SELECT id FROM customers WHERE email = ?').get(DEMO_CUSTOMER.email).id;
   db.prepare("UPDATE ambassadors SET customer_id = ? WHERE token = 'demo-maria'").run(cid);
-  return biz;
+  db.prepare("UPDATE campaigns SET monthly_prize = COALESCE(monthly_prize, ?) WHERE business_id = (SELECT id FROM businesses WHERE slug = 'bsc' AND demo_kind = 1)")
+    .run('Trattamento viso illuminante in omaggio');
 }
 
 export function ensurePublicDemo(db) {
   const row = db.prepare("SELECT id FROM businesses WHERE demo_kind = 1 AND slug = 'bsc'").get();
-  return row ? null : resetPublicDemo(db);
+  if (!row) return resetPublicDemo(db);
+  ensureDemoCustomer(db); // DB creati prima dell'area clienti
+  return null;
 }
 
 /** Sandbox personale per un visitatore */

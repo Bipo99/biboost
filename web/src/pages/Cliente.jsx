@@ -52,8 +52,9 @@ export function ClienteAuth({ mode }) {
   useEffect(() => { if (join) api.get(`/join/${encodeURIComponent(join)}`).then(setInvite).catch(() => setInvite(null)); }, [join]);
 
   async function afterAuth() {
-    if (isLogin && token) await api.post('/cliente/claim', { token }).catch(() => {});
-    if (isLogin && join) await api.post('/cliente/join', { slug: join }).catch(() => {});
+    // Errori di collegamento visibili: sei entrato, ma il profilo non si è unito all'account
+    if (isLogin && token) await api.post('/cliente/claim', { token }).catch((e) => { throw new Error(`Sei entrato, ma il link personale non si è collegato: ${e.message}`); });
+    if (isLogin && join) await api.post('/cliente/join', { slug: join }).catch((e) => { throw new Error(`Sei entrato, ma l’iscrizione non è riuscita: ${e.message}`); });
     nav(join ? `/cliente/${join}` : '/cliente');
   }
 
