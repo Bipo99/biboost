@@ -1,6 +1,7 @@
 // Generatore di contenuti: testo del post + testi per la grafica.
-// Con ANTHROPIC_API_KEY usa Claude (output JSON vincolato da schema); senza chiave produce bozze da
-// template, così la demo funziona sempre. La grafica vera e propria è disegnata nel browser
+// Con ANTHROPIC_API_KEY usa Claude (output JSON vincolato da schema). Senza chiave usa Pollinations,
+// gratuito e senza registrazione (testo e immagini, con limiti di frequenza). Se anche quello non
+// risponde produce bozze da template, così la demo funziona sempre. La grafica vera e propria è disegnata nel browser
 // (web/src/app/graphics.js) a partire dal campo `graphic`.
 import Anthropic from '@anthropic-ai/sdk';
 
@@ -79,17 +80,124 @@ const CHANNEL_HINT = {
 };
 
 let client = null;
-const getClient = () => (client ??= new Anthropic()); // legge ANTHROPIC_API_KEY dall'ambiente
+// Senza argomenti l'SDK legge ANTHROPIC_API_KEY o ANTHROPIC_AUTH_TOKEN dall'ambiente (anche da server/.env)
+const getClient = () => (client ??= new Anthropic());
+const MODEL = () => process.env.ANTHROPIC_MODEL || 'claude-opus-5-5';
 
-export const aiConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY);
+const hasClaude = () => Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
+// AI_FREE=off spegne il motore gratuito (es. in produzione se non si vuole dipendere da un servizio terzo)
+const freeOn = () => process.env.AI_FREE !== 'off';
+/** Motore in uso: 'claude' (a pagamento), 'free' (Pollinations) o null */
+export const aiProvider = () => (hasClaude() ? 'claude' : freeOn() ? 'free' : null);
+export const aiConfigured = () => aiProvider() !== null;
+
+// ── Motore gratuito: Pollinations (https://pollinations.ai) ───────────────────
+// Anonimo: circa un testo ogni 45 s per IP e immagini con il loro marchio in basso.
+// Con un token gratuito (POLLINATIONS_TOKEN, da enter.pollinations.ai) i limiti si alzano e il marchio sparisce.
+const pollHeaders = () => (process.env.POLLINATIONS_TOKEN ? { authorization: `Bearer ${process.env.POLLINATIONS_TOKEN}` } : {});
+class FreeError extends Error { constructor(reason, msg) { super(msg || reason); this.reason = reason; } }
+// Il servizio gratuito ha due intoppi tipici: 402 "Retry after Ns" quando si supera la quota per IP
+// (condivisa tra testo e immagini) e 502/503 quando è carico. In entrambi i casi aspetta e riprova una volta.
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function fetchRetry(url, init) {
+  const res = await fetch(url, init);
+  if (res.status === 402 || res.status === 429) {
+    const body = await res.clone().text().catch(() => '');
+    const secs = Number(/retry after (\d+)\s*s/i.exec(body)?.[1] ?? res.headers.get('retry-after') ?? NaN);
+    if (!Number.isFinite(secs) || secs > 50) return res;
+    await sleep((secs + 1) * 1000);
+    return fetch(url, init);
+  }
+  if (res.status < 502 || res.status > 504) return res;
+  await sleep(4000);
+  return fetch(url, init);
+}
+const freeReason = (status) => (status === 402 || status === 429 ? 'free_limit' : 'api_error');
+
+async function freeContent({ topic, channel, tone, business, campaign }) {
+  const res = await fetchRetry('https://text.pollinations.ai/', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...pollHeaders() },
+    signal: AbortSignal.timeout(60_000),
+    body: JSON.stringify({
+      model: 'openai',
+      jsonMode: true,
+      seed: Math.floor(Math.random() * 1e9), // richieste uguali altrimenti tornano dalla cache identiche
+      private: true, // non finisce nel feed pubblico di Pollinations
+      messages: [
+        { role: 'system', content: 'Sei il copywriter di Biboost, piattaforma di passaparola per PMI italiane. Scrivi in italiano corretto e naturale, concreto, mai da agenzia: niente superlativi vuoti, niente promesse sanitarie o di risultato, niente grassetto Markdown nei post social. Ogni contenuto chiude invitando a condividere il link personale del programma Ambassador. Rispondi SOLO con un oggetto JSON con le chiavi: "text" (stringa, il testo completo per il canale, senza hashtag dentro), "hashtags" (da 3 a 6 hashtag in italiano con #; array vuoto per blog, newsletter e WhatsApp), "graphic" (oggetto con "headline" max 5 parole, "subline" max 12 parole, "cta" max 4 parole, "badge" brevissimo tipo "-15%", "mood" uno tra caldo, fresco, elegante, energico).' },
+        { role: 'user', content: `Attività: ${business.name} (${business.sector || 'PMI'}).\nCanale: ${CHANNEL_HINT[channel] || channel}.\nTono: ${tone}.\nArgomento: ${topic}.\nRegole del passaparola: l'amico riceve il ${campaign.discount_pct}% di sconto sul primo servizio, chi consiglia riceve ${euro(campaign.reward_cents)} di credito spendibile solo qui (chi consiglia NON riceve lo sconto).` },
+      ],
+    }),
+  });
+  const raw = await res.text();
+  if (!res.ok) throw new FreeError(freeReason(res.status), `HTTP ${res.status} ${raw.slice(0, 120)}`);
+  const out = JSON.parse(raw.trim().replace(/^```(?:json)?\s*/, '').replace(/\s*```$/, ''));
+  if (typeof out.text !== 'string' || !out.text.trim() || !out.graphic || typeof out.graphic !== 'object') throw new FreeError('api_error', 'risposta incompleta');
+  const g = out.graphic;
+  const str = (v, fb, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : fb);
+  return {
+    channel, tone, source: 'ai', provider: 'free',
+    text: out.text.trim(),
+    hashtags: Array.isArray(out.hashtags) ? out.hashtags.filter((h) => typeof h === 'string').slice(0, 6) : [],
+    graphic: {
+      headline: str(g.headline, cap(topic), 60),
+      subline: str(g.subline, `${cap(topic)} da ${business.name}`, 110),
+      cta: str(g.cta, 'Prenota con il link', 40),
+      badge: str(g.badge, `-${campaign.discount_pct}%`, 16),
+      mood: MOODS.includes(g.mood) ? g.mood : 'caldo',
+    },
+  };
+}
+
+const FREE_STYLE = {
+  caldo: 'warm peach, coral and cream palette',
+  fresco: 'fresh snow white, powder blue and navy palette',
+  elegante: 'elegant navy, deep blue and soft gold palette',
+  energico: 'vibrant coral, navy and sunny yellow palette',
+};
+
+async function freeImage({ prompt, palette, business }) {
+  const text = `${prompt}, for ${business.sector || 'a small business'}, modern flat illustration, soft shapes, ${FREE_STYLE[palette] || FREE_STYLE.caldo}, clean composition, no text, no letters, no logos`;
+  const q = new URLSearchParams({ width: '1024', height: '1024', seed: String(Math.floor(Math.random() * 1e9)), nologo: 'true', private: 'true', safe: 'true' });
+  const res = await fetchRetry(`https://image.pollinations.ai/prompt/${encodeURIComponent(text)}?${q}`, { headers: pollHeaders(), signal: AbortSignal.timeout(150_000) });
+  const type = res.headers.get('content-type') || '';
+  if (!res.ok || !/^image\/(jpeg|png|webp)/.test(type)) throw new FreeError(freeReason(res.status), `HTTP ${res.status} ${type}`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length < 2000 || buf.length > 8_000_000) throw new FreeError('api_error', `immagine di ${buf.length} byte`);
+  return { source: 'ai', provider: 'free', image: `data:${type.split(';')[0]};base64,${buf.toString('base64')}`, alt: String(prompt).slice(0, 200) };
+}
+
+/** Traduce un errore dell'SDK in un motivo che la UI sa spiegare */
+function reasonOf(e) {
+  if (e instanceof Anthropic.AuthenticationError) return 'auth';
+  if (e instanceof Anthropic.PermissionDeniedError) return 'permission';
+  if (e instanceof Anthropic.RateLimitError) return 'rate_limit';
+  if (e instanceof Anthropic.BadRequestError) return 'bad_request';
+  if (e instanceof Anthropic.APIConnectionError) return 'network';
+  if (e instanceof Anthropic.APIError) return 'api_error';
+  if (e instanceof FreeError) return e.reason;
+  if (e?.name === 'TimeoutError' || e?.name === 'AbortError') return 'timeout';
+  if (e instanceof TypeError && /fetch/i.test(e.message)) return 'network';
+  if (e instanceof SyntaxError) return 'api_error';
+  return e?.message === 'refusal' ? 'refusal' : 'error';
+}
 
 export async function generateContent(input) {
-  if (!aiConfigured()) return templateDraft(input);
+  const provider = aiProvider();
+  if (!provider) return { ...templateDraft(input), reason: 'not_configured' };
+  if (provider === 'free') {
+    try { return await freeContent(input); } catch (e) {
+      const reason = reasonOf(e);
+      console.error(`[content] AI gratuita non disponibile (${reason}), uso il template:`, e.message);
+      return { ...templateDraft(input), reason };
+    }
+  }
   const { topic, channel, tone, business, campaign } = input;
   try {
     const response = await getClient().beta.messages.create({
-      model: process.env.ANTHROPIC_MODEL || 'claude-opus-5-5',
-      max_tokens: 4000,
+      model: MODEL(),
+      max_tokens: 16000,
       // se il modello declina, l'API ripete la richiesta sul modello di riserva adatto
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
@@ -107,7 +215,79 @@ export async function generateContent(input) {
     if (!MOODS.includes(out.graphic.mood)) out.graphic.mood = 'caldo';
     return { channel, tone, source: 'ai', text: out.text.trim(), hashtags: out.hashtags || [], graphic: out.graphic };
   } catch (e) {
-    console.error('[content] AI non disponibile, uso il template:', e.message);
-    return templateDraft(input);
+    const reason = reasonOf(e);
+    console.error(`[content] AI non disponibile (${reason}), uso il template:`, e.message);
+    return { ...templateDraft(input), reason };
+  }
+}
+
+// ── Immagine AI: Claude disegna un'illustrazione vettoriale (SVG) ─────────────
+const PALETTE_HINT = {
+  caldo: 'pompelmo #f25c4f, pesca #ffb1a6, crema #fff4ef, navy #13254a per i dettagli',
+  fresco: 'neve #f5f7fb, azzurro polvere #8a9bc0, navy #13254a, tocchi di pompelmo #f25c4f',
+  elegante: 'navy #13254a, blu #3d5a99, neve #f5f7fb, oro tenue #e9c46a',
+  energico: 'pompelmo #f25c4f, navy #13254a, giallo #f5c26b, bianco',
+};
+const IMAGE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['svg', 'alt'],
+  properties: {
+    svg: { type: 'string', description: 'Un unico documento SVG completo, quadrato (viewBox="0 0 1000 1000"), solo forme vettoriali.' },
+    alt: { type: 'string', description: 'Descrizione breve dell’immagine in italiano, per l’accessibilità.' },
+  },
+};
+
+/** Lascia passare solo SVG statico: niente script, eventi, foreignObject, immagini o link esterni */
+export function sanitizeSvg(raw) {
+  if (typeof raw !== 'string' || raw.length > 400_000) return null;
+  let s = raw.trim().replace(/^<\?xml[^>]*>\s*/i, '').replace(/^<!DOCTYPE[^>]*>\s*/i, '');
+  if (!/^<svg[\s>]/i.test(s) || !/<\/svg>\s*$/i.test(s)) return null;
+  s = s
+    .replace(/<script[\s\S]*?<\/script\s*>/gi, '').replace(/<script[^>]*\/>/gi, '')
+    .replace(/<foreignObject[\s\S]*?<\/foreignObject\s*>/gi, '').replace(/<foreignObject[^>]*\/>/gi, '')
+    .replace(/<image[\s\S]*?<\/image\s*>/gi, '').replace(/<image[^>]*\/?>/gi, '')
+    .replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s+(?:xlink:)?href\s*=\s*("(?!#)[^"]*"|'(?!#)[^']*')/gi, '')
+    .replace(/@import[^;]*;?/gi, '')
+    .replace(/url\(\s*(['"]?)(?!#)[^)]*\)/gi, 'none');
+  if (!/xmlns=/.test(s.slice(0, 300))) s = s.replace(/^<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  return s;
+}
+
+export async function generateImage({ prompt, palette, business }) {
+  const provider = aiProvider();
+  if (!provider) return { source: 'none', reason: 'not_configured' };
+  if (provider === 'free') {
+    try { return await freeImage({ prompt, palette, business }); } catch (e) {
+      const reason = reasonOf(e);
+      console.error(`[content] immagine AI gratuita non riuscita (${reason}):`, e.message);
+      return { source: 'none', reason };
+    }
+  }
+  try {
+    // L'SVG può essere lungo: streaming + messaggio finale, così non si va in timeout
+    const response = await getClient().beta.messages.stream({
+      model: MODEL(),
+      max_tokens: 32000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema: IMAGE_SCHEMA } },
+      system: 'Sei un illustratore vettoriale. Disegni illustrazioni SVG piatte e moderne per i social di piccole attività italiane: forme morbide, composizione centrata con respiro ai bordi, poche tinte piene, qualche texture a pattern, niente testo né lettere nell’immagine, niente loghi di marchi reali, niente volti realistici (figure stilizzate sì).',
+      messages: [{
+        role: 'user',
+        content: `Attività: ${business.name} (${business.sector || 'PMI'}).\nSoggetto dell'illustrazione: ${prompt}.\nPalette: ${PALETTE_HINT[palette] || PALETTE_HINT.caldo}.\nL'immagine finisce dentro una grafica social: tienila leggibile anche piccola. Restituisci l'SVG completo.`,
+      }],
+    }).finalMessage();
+    if (response.stop_reason === 'refusal') throw new Error('refusal');
+    const block = response.content.find((b) => b.type === 'text');
+    const out = JSON.parse(block?.text || '{}');
+    const svg = sanitizeSvg(out.svg);
+    if (!svg) throw new Error('svg non valido');
+    return { source: 'ai', svg, alt: String(out.alt || prompt).slice(0, 200) };
+  } catch (e) {
+    const reason = reasonOf(e);
+    console.error(`[content] immagine AI non riuscita (${reason}):`, e.message);
+    return { source: 'none', reason };
   }
 }

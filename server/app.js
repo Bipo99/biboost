@@ -15,7 +15,7 @@ import { sendLater, mails, mailConfigured } from './mailer.js';
 import * as B from './billing.js';
 import { HttpError, pick, rateLimit, trustedBaseUrl } from './util.js';
 import * as E from './engine.js';
-import { generateContent } from './content.js';
+import { aiConfigured, aiProvider, generateContent, generateImage } from './content.js';
 
 const wrap = (fn) => (req, res, next) => {
   try {
@@ -179,6 +179,16 @@ export function createApp({ dbPath = ':memory:', db = openDb(dbPath), limits = t
     });
     res.json(await generateContent({ ...d, business: req.business, campaign: E.activeCampaign(db, req.business.id) }));
   }));
+  api.get('/content/status', auth, (req, res) => res.json({ ai: aiConfigured(), provider: aiProvider() }));
+  // Illustrazione vettoriale disegnata da Claude; limite stretto perché ogni richiesta costa
+  const imageLimit = limits ? rateLimit({ windowMs: 10 * 60_000, max: 12 }) : (q, s, n) => n();
+  api.post('/content/image', auth, imageLimit, wrap(async (req, res) => {
+    const d = pick(req.body, {
+      prompt: { required: true, max: 200, label: 'Descrizione' },
+      palette: { oneOf: ['caldo', 'fresco', 'elegante', 'energico'], default: 'caldo' },
+    });
+    res.json(await generateImage({ ...d, business: req.business }));
+  }));
 
   // ── Link pubblico (landing dell'amico) ───────────────────
   api.get('/r/:slug/:code', wrap((req, res) => {
@@ -238,6 +248,12 @@ export function createApp({ dbPath = ':memory:', db = openDb(dbPath), limits = t
   }));
   api.post('/cliente/logout', (req, res) => { clearCustomerCookie(res); res.json({ ok: true }); });
   api.get('/cliente/me', customer, (req, res) => res.json(C.customerOverview(db, req.customer.id)));
+  // Stato della sessione cliente senza 401: le pagine pubbliche lo chiedono prima di caricare i dati
+  api.get('/cliente/session', (req, res) => {
+    let authed = false;
+    customer(req, { status: () => ({ json: () => {} }) }, () => { authed = true; });
+    res.json({ authed });
+  });
   api.get('/cliente/board/:slug', customer, wrap((req, res) => res.json(E.board(db, C.ambassadorFor(db, req.customer.id, req.params.slug).id))));
   api.post('/cliente/join', customer, wrap((req, res) => {
     const d = pick(req.body, { slug: { required: true, max: 80 } });

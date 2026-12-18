@@ -1,11 +1,13 @@
 // Festa allo sblocco: confronta badge e livello con quelli già visti su questo browser.
 // Alla prima visita memorizza in silenzio; poi festeggia solo le novità.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { confetti } from './anim.js';
 
 const COLORS = ['#f25c4f', '#13254a', '#ffb4a8', '#3d5a99', '#f5c26b'];
 
 export default function Celebrate({ ambassadorId, badges, level }) {
   const [news, setNews] = useState(null);
+  const confRef = useRef(null);
 
   useEffect(() => {
     const key = `bb_seen_${ambassadorId}`;
@@ -26,14 +28,16 @@ export default function Celebrate({ ambassadorId, badges, level }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [news]);
 
+  useEffect(() => (news ? confetti(confRef.current) : undefined), [news]);
+
   if (!news) return null;
   const title = news.levelUp ? `Sei salito a ${level.name}!` : news.fresh.length > 1 ? `${news.fresh.length} nuovi badge!` : 'Nuovo badge!';
 
   return (
     <div className="celebrate" role="dialog" aria-modal="true" aria-labelledby="cel-t" onClick={() => setNews(null)}>
-      <div className="confetti" aria-hidden="true">
+      <div ref={confRef} className="confetti" aria-hidden="true">
         {Array.from({ length: 36 }, (_, i) => (
-          <i key={i} style={{ '--x': `${(i * 37) % 100}%`, '--d': `${(i % 9) * 70}ms`, '--r': `${(i * 53) % 360}deg`, background: COLORS[i % COLORS.length] }} />
+          <i key={i} style={{ left: `${(i * 37) % 100}%`, background: COLORS[i % COLORS.length] }} />
         ))}
       </div>
       <div className="celebrate-card" onClick={(e) => e.stopPropagation()}>

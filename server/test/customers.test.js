@@ -170,3 +170,15 @@ test('titolare: elenco ambassador indica chi ha l’accesso', async () => {
   assert.deepEqual(list.map((a) => [a.name, a.has_account]).sort(), [['Giulia', 1], ['Senza', 0]]);
   close();
 });
+
+test('cliente: /cliente/session risponde sempre 200 (niente 401 in console per chi non è loggato)', async () => {
+  const { call, close } = await boot();
+  const anon = await call('GET', '/cliente/session');
+  assert.equal(anon.status, 200);
+  assert.deepEqual(anon.json, { authed: false });
+  const r = await call('POST', '/cliente/register', REG);
+  const logged = await call('GET', '/cliente/session', null, r.cookie);
+  assert.equal(logged.status, 200);
+  assert.deepEqual(logged.json, { authed: true });
+  close();
+});

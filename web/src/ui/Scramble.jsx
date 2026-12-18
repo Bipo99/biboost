@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { countTo } from './anim.js';
 
 const GLYPHS = '!<>-_\\/[]{}—=+*^?#01ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,26 +60,20 @@ export function Reveal({ as: Tag = 'div', className = '', children, ...rest }) {
   return <Tag ref={ref} className={`reveal ${inView ? 'is-in' : ''} ${className}`} {...rest}>{children}</Tag>;
 }
 
-/** Numero che conta fino al valore quando entra in vista. */
-export function CountUp({ value, prefix = '', suffix = '', duration = 1400, format = (n) => n.toLocaleString('it-IT') }) {
+/** Numero che conta fino al valore quando entra in vista (anime.js). */
+export function CountUp({ value, prefix = '', suffix = '', duration = 1400, delay = 0, format = (n) => n.toLocaleString('it-IT') }) {
   const ref = useRef(null);
   const [n, setN] = useState(reduce ? value : 0);
   useEffect(() => {
     if (reduce) { setN(value); return; }
-    let raf = 0;
+    let stop = () => {};
     const io = new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) return;
       io.disconnect();
-      const t0 = performance.now();
-      const step = (now) => {
-        const p = Math.min(1, (now - t0) / duration);
-        setN(Math.round(value * (1 - Math.pow(1 - p, 3))));
-        if (p < 1) raf = requestAnimationFrame(step);
-      };
-      raf = requestAnimationFrame(step);
+      stop = countTo(value, setN, { duration, delay });
     }, { threshold: 0.5 });
     io.observe(ref.current);
-    return () => { io.disconnect(); cancelAnimationFrame(raf); };
-  }, [value, duration]);
+    return () => { io.disconnect(); stop(); };
+  }, [value, duration, delay]);
   return <span ref={ref} aria-label={`${prefix}${format(value)}${suffix}`}><span aria-hidden="true">{prefix}{format(n)}{suffix}</span></span>;
 }

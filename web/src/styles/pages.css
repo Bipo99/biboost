@@ -67,7 +67,7 @@
 .mini-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 16px; }
 .mini-stats div { display: grid; gap: 2px; }
 .mini-stats strong { font-family: var(--display); font-weight: 800; letter-spacing: -0.03em; font-size: 34px; line-height: 1; }
-.mini-stats span { font-family: var(--mono); font-weight: 600; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ice-dim); }
+.mini-stats div > span { font-family: var(--mono); font-weight: 600; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ice-dim); }
 
 @media (max-width: 860px) {
   .auth { grid-template-columns: 1fr; }
@@ -112,10 +112,10 @@
 .adm-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
 .adm-kpis div { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; display: grid; gap: 4px; }
 .adm-kpis b { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
-.adm-kpis span { font-size: 14px; color: var(--ice-dim); }
+.adm-kpis div > span { font-size: 14px; color: var(--ice-dim); }
 .adm-kpis small { display: block; color: var(--ice-mute); }
 .adm-kpis div:first-child { background: #13254a; color: #f5f7fb; border-color: #13254a; }
-.adm-kpis div:first-child span, .adm-kpis div:first-child small { color: rgba(245, 247, 251, 0.75); }
+.adm-kpis div:first-child > span, .adm-kpis div:first-child small { color: rgba(245, 247, 251, 0.75); }
 .adm-config { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 36px; }
 .adm-config span { font-size: 13px; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--line); }
 .adm-config .on { background: rgba(47, 138, 91, 0.1); color: #22704a; border-color: rgba(47, 138, 91, 0.3); }
@@ -157,7 +157,7 @@
 .month-score div { display: grid; gap: 2px; }
 .month-score strong { font-family: var(--display); font-weight: 800; font-size: 56px; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .month-score div + div strong { color: var(--peach); }
-.month-score span { font-size: 14px; color: var(--ice-dim); }
+.month-score div > span { font-size: 14px; color: var(--ice-dim); }
 .pts-rule { margin: 12px 0 0; font-size: 13px; color: var(--ice-mute); }
 .pts-rule b { color: var(--ice); font-weight: 600; }
 .challenges { list-style: none; margin: 0; padding: 0; display: grid; }
@@ -218,10 +218,9 @@
 .celebrate-card li { display: grid; gap: 2px; padding: 10px; border-radius: 10px; background: var(--mist); }
 .celebrate-card li span { font-size: 13px; color: var(--ice-dim); }
 .confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.confetti i { position: absolute; top: -20px; left: var(--x); width: 8px; height: 14px; border-radius: 2px; transform: rotate(var(--r)); animation: cel-fall 2.4s cubic-bezier(0.3, 0.6, 0.5, 1) var(--d) forwards; }
+.confetti i { position: absolute; top: -20px; width: 8px; height: 14px; border-radius: 2px; opacity: 0; }
 @keyframes cel-in { from { opacity: 0; } }
 @keyframes cel-pop { from { opacity: 0; transform: translateY(24px) scale(0.92); } }
-@keyframes cel-fall { to { transform: translateY(110vh) rotate(calc(var(--r) + 540deg)); opacity: 0.2; } }
 @media (prefers-reduced-motion: reduce) {
   .confetti { display: none; }
   .celebrate, .celebrate-card { animation: none; }

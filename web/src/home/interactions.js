@@ -1,3 +1,4 @@
+import { heartBurst } from '../ui/anim.js';
 // Interazioni della home: tessere che ruotano, distintivo che segue il mouse, nastri legati allo scroll,
 // pulsanti magnetici, piani che si inclinano. Un solo ciclo rAF; tutto si spegne con prefers-reduced-motion.
 
@@ -175,8 +176,8 @@ export function initMotion(root, { badge, until, hero }) {
     if (Math.abs(dy) > 0.5) dir = dy > 0 ? 1 : -1;
     const still = reduced();
 
-    // Distintivo: segue il cursore fino alla fine della seconda sezione dopo l'apertura
-    const active = until.getBoundingClientRect().bottom > innerHeight * 0.35 && !root.classList.contains('menu-open');
+    // Distintivo: segue il cursore fino alla fine della sezione dopo l'apertura
+    const active = until.getBoundingClientRect().top > innerHeight * 0.35 && !root.classList.contains('menu-open');
     const tx = fine && p.has ? p.x : innerWidth < 640 ? innerWidth - 64 : 110, ty = fine && p.has ? p.y : innerHeight - (innerWidth < 640 ? 70 : 110);
     b.x = lerp(b.x, tx, still ? 1 : 0.14); b.y = lerp(b.y, ty, still ? 1 : 0.14);
     b.s = lerp(b.s, overLink ? 0.55 : 1, 0.15);
@@ -233,16 +234,5 @@ export function initHover(root) {
 
 /** Il fumetto manda cuori */
 export function burstHearts(btn) {
-  if (reduced()) return;
-  for (let i = 0; i < 9; i++) {
-    const h = document.createElement('span');
-    h.className = 'heart-fx';
-    h.style.setProperty('--hx', `${(Math.random() - 0.5) * 260}px`);
-    h.style.setProperty('--hy', `${-80 - Math.random() * 160}px`);
-    h.style.setProperty('--hr', `${(Math.random() - 0.5) * 70}deg`);
-    h.style.setProperty('--hs', `${0.6 + Math.random() * 0.8}`);
-    h.style.animationDelay = `${i * 25}ms`;
-    btn.appendChild(h);
-    setTimeout(() => h.remove(), 1300);
-  }
+  heartBurst(btn, 10);
 }

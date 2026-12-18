@@ -4,6 +4,8 @@ import { listImages, saveImage, deleteImage, downscale, blobToImage, canvasToBlo
 import { Link } from 'react-router-dom';
 import { api, euro, dateIt } from '../api.js';
 import { useApp } from './App.jsx';
+import { TrendChart, Funnel, HealthRings, KpiSpark } from './Charts.jsx';
+import { CountUp } from '../ui/Scramble.jsx';
 
 function useData(path) {
   const { version } = useApp();
@@ -32,83 +34,34 @@ function Head({ k, title, children }) {
 const Loading = () => <p className="mono muted" aria-live="polite">Caricamento…</p>;
 
 // ── Panoramica ─────────────────────────────────────────────────────────
-function Chart({ series }) {
-  const W = 720, H = 200, P = 8;
-  const max = Math.max(4, ...series.map((d) => d.clicks));
-  const x = (i) => P + (i / (series.length - 1)) * (W - P * 2);
-  const y = (v) => H - P - (v / max) * (H - P * 2 - 10);
-  const area = `M${x(0)},${H - P} ` + series.map((d, i) => `L${x(i)},${y(d.clicks)}`).join(' ') + ` L${x(series.length - 1)},${H - P} Z`;
-  const line = series.map((d, i) => `${i ? 'L' : 'M'}${x(i)},${y(d.clicks)}`).join(' ');
-  const [hover, setHover] = useState(null);
-  return (
-    <div className="chart">
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="Click e conversioni negli ultimi 30 giorni"
-        onMouseMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setHover(Math.round(((e.clientX - r.left) / r.width) * (series.length - 1))); }}
-        onMouseLeave={() => setHover(null)}>
-        <defs>
-          <linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#24407a" stopOpacity="0.18" /><stop offset="1" stopColor="#24407a" stopOpacity="0" /></linearGradient>
-        </defs>
-        {[0.25, 0.5, 0.75].map((g) => <line key={g} x1={P} x2={W - P} y1={H * g} y2={H * g} stroke="rgba(196,232,238,.08)" />)}
-        <path d={area} fill="url(#ga)" />
-        <path d={line} fill="none" stroke="#24407a" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
-        {series.map((d, i) => d.conversions > 0 && (
-          <circle key={i} cx={x(i)} cy={y(d.clicks)} r={2.5 + d.conversions * 1.2} fill="#d8463a" opacity="0.9" />
-        ))}
-        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={P} y2={H - P} stroke="rgba(15,42,44,.3)" vectorEffect="non-scaling-stroke" />}
-      </svg>
-      <div className="chart-foot mono">
-        <span>{dateIt(series[0].day)}</span>
-        {hover !== null && series[hover] ? (
-          <span className="chart-tip">{dateIt(series[hover].day)} · {series[hover].clicks} click · {series[hover].leads} prenot. · <b>{series[hover].conversions} conv.</b></span>
-        ) : (
-          <span className="chart-legend"><i className="dot dot--ice" /> click <i className="dot dot--peach" /> conversioni</span>
-        )}
-        <span>oggi</span>
-      </div>
-    </div>
-  );
-}
-
 export function Overview() {
   const { business } = useApp();
   const { data: s } = useData('/stats');
   if (!s) return <Loading />;
-  const funnel = [
-    { label: 'Ambassador attivi', v: s.active_ambassadors, of: s.ambassadors },
-    { label: 'Click', v: s.clicks },
-    { label: 'Prenotazioni', v: s.leads },
-    { label: 'Clienti', v: s.conversions },
-  ];
   return (
-    <>
+    <div className="overview">
       <Head k="Panoramica · ultimi 30 giorni" title={`Ciao, ${business.name}.`}>
         {s.pending > 0 && <Link to="/app/prenotazioni" className="btn btn--sm btn--peach">{s.pending} da confermare</Link>}
       </Head>
       <section className="kpi-row">
-        <div className="kpi"><span className="mono">Nuovi clienti</span><strong>{s.conversions}</strong><small>{(s.conversion_rate * 100).toFixed(1)}% dei click</small></div>
-        <div className="kpi kpi--warm"><span className="mono">CAC reale</span><strong>{euro(s.cac_cents)}</strong><small>vs ~€100 pubblicità</small></div>
-        <div className="kpi"><span className="mono">Crediti erogati</span><strong>{euro(s.credits_cents)}</strong><small>{euro(s.redeemed_cents)} già spesi in negozio</small></div>
-        <div className="kpi"><span className="mono">Incasso da passaparola</span><strong>{euro(s.revenue_cents)}</strong><small>primi trattamenti pagati</small></div>
+        <div className="kpi"><span className="mono">Nuovi clienti</span><strong><CountUp value={s.conversions} /></strong><small>{(s.conversion_rate * 100).toFixed(1)}% dei click</small><KpiSpark series={s.series} k="conversions" kind="bar" color="#f25c4f" /></div>
+        <div className="kpi kpi--warm"><span className="mono">CAC reale</span><strong><CountUp value={s.cac_cents} format={euro} /></strong><small>vs ~€100 pubblicità</small></div>
+        <div className="kpi"><span className="mono">Click sui link</span><strong><CountUp value={s.clicks} /></strong><small>{s.leads} prenotazioni</small><KpiSpark series={s.series} k="clicks" /></div>
+        <div className="kpi"><span className="mono">Incasso da passaparola</span><strong><CountUp value={s.revenue_cents} format={euro} /></strong><small>primi trattamenti pagati</small></div>
+      </section>
+      <section className="panel-c">
+        <h2 className="mono">Andamento</h2>
+        <TrendChart series={s.series} />
       </section>
       <section className="grid-2">
         <div className="panel-c">
-          <h2 className="mono">Andamento</h2>
-          <Chart series={s.series} />
+          <h2 className="mono">Imbuto</h2>
+          <Funnel clicks={s.clicks} leads={s.leads} conversions={s.conversions} />
         </div>
         <div className="panel-c">
-          <h2 className="mono">Imbuto</h2>
-          <ol className="funnel">
-            {funnel.map((f, i) => {
-              const base = funnel[1].v || 1;
-              const w = i === 0 ? (f.v / (f.of || 1)) * 100 : (f.v / base) * 100;
-              return (
-                <li key={f.label}>
-                  <div className="funnel-row"><span>{f.label}</span><b>{f.v}{f.of ? <small> / {f.of}</small> : null}</b></div>
-                  <div className="bar"><span style={{ width: `${Math.max(2, Math.min(100, w))}%` }} className={i === 3 ? 'is-warm' : ''} /></div>
-                </li>
-              );
-            })}
-          </ol>
+          <h2 className="mono">Salute del programma</h2>
+          <HealthRings active={s.active_ambassadors} total={s.ambassadors} credits={s.credits_cents} redeemed={s.redeemed_cents} />
+          <p className="muted bk-note">{euro(s.credits_cents)} di crediti erogati, {euro(s.redeemed_cents)} già spesi in negozio.</p>
         </div>
       </section>
       <section className="panel-c">
@@ -122,7 +75,7 @@ export function Overview() {
           </tbody>
         </table>
       </section>
-    </>
+    </div>
   );
 }
 
@@ -379,6 +332,39 @@ export function Campaign() {
 }
 
 // ── Contenuti AI: testo + grafica ─────────────────────────────────────
+// Perché l'AI non ha risposto: messaggi per chi usa la dashboard
+const AI_REASONS = {
+  not_configured: 'AI non attiva sul server: imposta ANTHROPIC_API_KEY oppure togli AI_FREE=off per usare quella gratuita.',
+  free_limit: 'AI gratuita: richieste troppo ravvicinate (circa una ogni 45 secondi), riprova tra poco.',
+  timeout: 'L’AI gratuita ci sta mettendo troppo: riprova tra poco.',
+  auth: 'La chiave Anthropic sul server non è valida o è scaduta.',
+  permission: 'La chiave Anthropic non ha accesso a questo modello.',
+  rate_limit: 'Troppe richieste all’AI in poco tempo: riprova tra un minuto.',
+  network: 'Il server non riesce a raggiungere l’AI: controlla la connessione.',
+  refusal: 'L’AI ha declinato questa richiesta: prova a riformularla.',
+  bad_request: 'Richiesta non accettata dall’AI.',
+  api_error: 'L’AI non è disponibile in questo momento: riprova tra poco.',
+  error: 'Qualcosa è andato storto con l’AI: riprova.',
+};
+
+/** Porta l'immagine dell'AI (SVG di Claude o foto del motore gratuito) in un canvas quadrato */
+function aiToCanvas(r) {
+  return r.image ? srcToCanvas(r.image, 1024) : srcToCanvas(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(r.svg)}`, 1600);
+}
+function srcToCanvas(src, size) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      c.getContext('2d').drawImage(img, 0, 0, size, size);
+      resolve(c);
+    };
+    img.onerror = () => reject(new Error('Immagine AI non leggibile'));
+    img.src = src;
+  });
+}
+
 export function Content() {
   const { notify, business } = useApp();
   const [form, setForm] = useState({ topic: 'trattamento viso illuminante per l’inverno', channel: 'instagram', tone: 'caldo' });
@@ -395,6 +381,14 @@ export function Content() {
   const [picked, setPicked] = useState(null);
   const [art, setArt] = useState({ theme: 'onde', seed: 1, palette: null });
   const [dragging, setDragging] = useState(false);
+  // Immagine AI (illustrazione SVG disegnata da Claude)
+  const [aiOn, setAiOn] = useState(null);
+  const [aiProv, setAiProv] = useState(null);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiImg, setAiImg] = useState(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiErr, setAiErr] = useState('');
+  useEffect(() => { api.get('/content/status').then((r) => { setAiOn(r.ai); setAiProv(r.provider); }).catch(() => setAiOn(false)); }, []);
   const owner = business.slug;
 
   useEffect(() => { fontsReady().then(() => setReady(true)); }, []);
@@ -436,7 +430,24 @@ export function Content() {
   function setMode(m) {
     setImgMode(m);
     if (m === 'none') setPhoto(null);
+    if (m === 'ai') { setPhoto(aiImg?.canvas || null); if (!aiPrompt) setAiPrompt(form.topic); }
     if (m === 'upload') { const it = library.find((r) => r.id === picked) || library[0]; if (it) useLibrary(it); else setPhoto(null); }
+  }
+  async function drawAi() {
+    setAiBusy(true); setAiErr('');
+    try {
+      const r = await api.post('/content/image', { prompt: aiPrompt || form.topic, palette: gfx.palette });
+      if (r.source !== 'ai') { setAiErr(AI_REASONS[r.reason] || AI_REASONS.error); return; }
+      const canvas = await aiToCanvas(r);
+      setAiImg({ canvas, alt: r.alt });
+      setPhoto(canvas);
+      notify('Illustrazione AI pronta');
+    } catch (err) { setAiErr(err.message); } finally { setAiBusy(false); }
+  }
+  async function saveAi() {
+    await saveImage(owner, await canvasToBlob(aiImg.canvas), `ai-${(aiPrompt || 'illustrazione').slice(0, 30)}`);
+    await refreshLibrary();
+    notify('Illustrazione AI salvata nelle tue immagini');
   }
   const onDrop = (e) => { e.preventDefault(); setDragging(false); if (e.dataTransfer.files?.length) addFiles(e.dataTransfer.files); };
   // Ridisegna la grafica a ogni modifica
@@ -480,6 +491,8 @@ export function Content() {
         </form>
         <div className="panel-c draft">
           <div className="panel-h"><h2 className="mono">Testo {out ? `· ${out.channel}` : ''}</h2>{out && <span className="mono muted">{out.source === 'ai' ? 'Scritto con AI' : 'Bozza da modello'}</span>}</div>
+          {out?.source === 'template' && out.reason && <p className="ai-note" role="status">{AI_REASONS[out.reason] || AI_REASONS.error} Intanto ecco una bozza da modello.</p>}
+          {!out && aiOn === false && <p className="ai-note" role="status">{AI_REASONS.not_configured}</p>}
           {out ? (
             <>
               <pre className="draft-text">{full}</pre>
@@ -517,8 +530,22 @@ export function Content() {
             </div>
             <div className="field"><span className="label mono">Immagine</span>
               <div className="chips">
-                {[['none', 'Nessuna'], ['upload', 'Le tue immagini'], ['create', 'Crea immagine']].map(([k, v]) => <button type="button" key={k} className={imgMode === k ? 'is-on' : ''} onClick={() => setMode(k)}>{v}</button>)}
+                {[['none', 'Nessuna'], ['upload', 'Le tue immagini'], ['ai', 'Immagine AI'], ['create', 'Motivi grafici']].map(([k, v]) => <button type="button" key={k} className={imgMode === k ? 'is-on' : ''} onClick={() => setMode(k)}>{v}</button>)}
               </div>
+              {imgMode === 'ai' && (
+                <div className="img-ai">
+                  <div className="field"><label htmlFor="gx-ai">Cosa disegnare</label>
+                    <input id="gx-ai" className="input" value={aiPrompt} maxLength={200} onChange={(e) => setAiPrompt(e.target.value)} placeholder="es. mani con smalto corallo e foglie" />
+                  </div>
+                  <div className="gfx-photo">
+                    <button type="button" className="btn btn--sm btn--peach" onClick={drawAi} disabled={aiBusy || aiOn === false}>{aiBusy ? 'Disegno…' : aiImg ? 'Ridisegna con AI' : 'Disegna con AI'}</button>
+                    {aiImg && <button type="button" className="btn btn--sm" onClick={saveAi}>Salva nelle tue immagini</button>}
+                  </div>
+                  {aiBusy && <p className="muted ai-wait" aria-live="polite">{aiProv === 'free' ? 'L’AI gratuita sta creando l’immagine nei colori della grafica: può volerci fino a un paio di minuti.' : 'Claude sta disegnando l’illustrazione nei colori della grafica: di solito ci vuole meno di un minuto.'}</p>}
+                  {(aiErr || aiOn === false) && <p className="ai-note" role="status">{aiErr || AI_REASONS.not_configured}</p>}
+                  {aiImg?.alt && !aiBusy && <p className="muted ai-alt">{aiImg.alt}</p>}
+                </div>
+              )}
               {imgMode === 'upload' && (
                 <div className="img-lib">
                   <label className={`img-drop ${dragging ? 'is-drop' : ''}`} onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={onDrop}>

@@ -8,11 +8,21 @@
     "preview": "vite preview --port 5180"
   },
   "dependencies": {
+    "@number-flow/react": "^0.6.2",
+    "@tailwindcss/vite": "^4.3.5",
+    "animejs": "^4.5.0",
+    "clsx": "^2.1.1",
+    "d3-array": "^3.2.5",
+    "d3-scale": "^4.0.3",
+    "d3-shape": "^3.2.1",
+    "lenis": "^1.1.13",
+    "motion": "^14.14.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.28.0",
-    "three": "^0.160.0",
-    "lenis": "^1.1.13"
+    "tailwind-merge": "^3.7.1",
+    "tailwindcss": "^4.3.5",
+    "three": "^0.160.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

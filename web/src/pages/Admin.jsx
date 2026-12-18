@@ -1,3 +1,4 @@
+import { CountUp } from '../ui/Scramble.jsx';
 import { usePageMeta } from '../ui/meta.js';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -79,10 +80,10 @@ export default function Admin() {
       </header>
 
       <section className="adm-kpis" aria-label="Numeri">
-        <div><b>{c.demo_requests_open}</b><span>richieste da gestire <small>su {c.demo_requests}</small></span></div>
-        <div><b>{c.sandboxes_week}</b><span>demo aperte in 7 giorni <small>{c.sandboxes_live} attive ora</small></span></div>
-        <div><b>{c.customers}</b><span>account PMI registrati</span></div>
-        <div><b>{c.subscribed}</b><span>abbonamenti attivi</span></div>
+        <div><b><CountUp value={c.demo_requests_open} duration={900} /></b><span>richieste da gestire <small>su {c.demo_requests}</small></span></div>
+        <div><b><CountUp value={c.sandboxes_week} duration={900} /></b><span>demo aperte in 7 giorni <small>{c.sandboxes_live} attive ora</small></span></div>
+        <div><b><CountUp value={c.customers} duration={900} /></b><span>account PMI registrati</span></div>
+        <div><b><CountUp value={c.subscribed} duration={900} /></b><span>abbonamenti attivi</span></div>
       </section>
 
       <section className="adm-config" aria-label="Configurazione">

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { euro, dateIt } from '../api.js';
 import Celebrate from './Celebrate.jsx';
+import { CountUp } from './Scramble.jsx';
 
 const BadgeIcon = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 7v10l-8 5-8-5V7z" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="M12 7 16 9.5v5L12 17l-4-2.5v-5z" fill="currentColor" opacity="0.5" /></svg>
@@ -42,7 +43,7 @@ export default function Board({ data, top = null }) {
         <div className="card">
           <div className="amb-hello-row">
             <h1 className="amb-hello">Ciao <em>{first}</em>.</h1>
-            <span className="pts-pill" title="Punti totali"><b>{g.points_total.toLocaleString('it-IT')}</b> punti</span>
+            <span className="pts-pill" title="Punti totali"><b><CountUp value={g.points_total} /></b> punti</span>
           </div>
           <p className="muted-p">Ogni amico che prenota con il tuo link ti regala {euro(c.reward_cents)} da spendere da {b.name}. Loro hanno il {c.discount_pct}% di sconto.</p>
           <div className="linkbox">
@@ -55,14 +56,14 @@ export default function Board({ data, top = null }) {
             {typeof navigator.share === 'function' && <button className="btn btn--sm" onClick={() => navigator.share({ text: msg }).catch(() => {})}>Condividi…</button>}
           </div>
           <div className="mini-stats">
-            <div><strong>{a.clicks}</strong><span>Click</span></div>
-            <div><strong>{a.leads}</strong><span>Prenotazioni</span></div>
-            <div><strong>{a.conversions}</strong><span>Amici clienti</span></div>
+            <div><strong><CountUp value={a.clicks} duration={1100} /></strong><span>Click</span></div>
+            <div><strong><CountUp value={a.leads} duration={1100} delay={120} /></strong><span>Prenotazioni</span></div>
+            <div><strong><CountUp value={a.conversions} duration={1100} delay={240} /></strong><span>Amici clienti</span></div>
           </div>
         </div>
         <div className="card balance">
           <p className="mono" style={{ margin: 0 }}>Credito disponibile</p>
-          <strong>{euro(a.balance_cents)}</strong>
+          <strong><CountUp value={a.balance_cents} format={euro} /></strong>
           <p className="muted-p" style={{ fontSize: 14 }}>Spendibile solo da {b.name}. Totale guadagnato: {euro(a.earned_cents)}.</p>
         </div>
       </section>
@@ -71,7 +72,7 @@ export default function Board({ data, top = null }) {
         <div className="card month">
           <h2 className="card-t">Il tuo mese</h2>
           <div className="month-score">
-            <div><strong>{g.points_month.toLocaleString('it-IT')}</strong><span>punti questo mese</span></div>
+            <div><strong><CountUp value={g.points_month} /></strong><span>punti questo mese</span></div>
             {g.rank && <div><strong>{g.rank}°</strong><span>in classifica</span></div>}
           </div>
           <p className="pts-rule">Click <b>+1</b> (fino a 50 al mese) · Prenotazione <b>+10</b> · Amico cliente <b>+50</b></p>

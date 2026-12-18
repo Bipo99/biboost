@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
 import './styles/base.css';
 import { usePageMeta } from './ui/meta.js';
+import PageFx from './ui/PageFx.jsx';
 
 // Dopo un nuovo deploy una scheda già aperta può chiedere pezzi della versione precedente:
 // invece dello schermo bianco ricarica una volta la pagina (al massimo ogni 30 secondi).
@@ -67,6 +68,7 @@ const el = (C, props) => (C ? <C {...props} /> : <NotFound />);
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <PageFx />
       <Suspense fallback={<Boot />}>
         <Routes>
           <Route path="/" element={<Home />} />

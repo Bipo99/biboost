@@ -179,7 +179,12 @@ export function ClienteHome() {
   const logout = useLogout();
   const [me, setMe] = useState(null);
   const [error, setError] = useState(null);
-  useEffect(() => { api.get('/cliente/me').then(setMe).catch(setError); }, []);
+  useEffect(() => {
+    // Prima la sessione (sempre 200), poi i dati: chi non è loggato va al login senza errori in console
+    api.get('/cliente/session')
+      .then((s) => (s.authed ? api.get('/cliente/me').then(setMe) : setError({ status: 401 })))
+      .catch(setError);
+  }, []);
 
   if (error?.status === 401) return <Navigate to="/cliente/accedi" replace />;
   if (error) return <div className="page"><main className="offer"><p className="error" role="alert">{error.message}</p></main></div>;
