@@ -98,6 +98,9 @@ const MIGRATIONS = {
   demo_requests: {
     handled: 'INTEGER NOT NULL DEFAULT 0',
   },
+  leads: {
+    discount_cents: 'INTEGER', // sconto concesso all'amico, fissato alla conferma del pagamento (entra nel CAC)
+  },
   ambassadors: {
     customer_id: 'INTEGER REFERENCES customers(id) ON DELETE SET NULL', // account cliente (area /cliente)
   },
