@@ -18,13 +18,13 @@ npm test          # test del motore (accredito unico, isolamento PMI, dedup clic
 
 Demo: `demo@beautystar.it` / `demo1234` · link `/r/bsc/mariarossi78` · portale `/a/demo-maria`.
 
-Produzione: `npm run build && NODE_ENV=production SESSION_SECRET=... npm start` (un solo processo Node serve API + sito).
+Produzione: **Vercel** (vedi sotto). In alternativa su un server Node qualsiasi: `npm run build && NODE_ENV=production SESSION_SECRET=... npm start` (un solo processo serve API + sito).
 
 ## Architettura
 
 | Parte | Tecnologia |
 | --- | --- |
-| API | Node 24, Express, `node:sqlite` (schema compatibile PostgreSQL), sessione con cookie firmato HMAC, password scrypt |
+| API | Node 22+, Express, libSQL (`@libsql/client`: Turso online, file SQLite in locale), sessione con cookie firmato HMAC, password scrypt |
 | Web | Vite, React 18, react-router, Three.js (bloom, materiali trasmissivi) |
 | Contenuti AI | template offline; con `ANTHROPIC_API_KEY` usa Claude |
 
@@ -32,7 +32,8 @@ Regola chiave: la ricompensa all'Ambassador scatta **solo** alla conferma del pa
 
 ## Backend (solo API)
 
-Requisito: **Node 24** (usa `node:sqlite` integrato, nessun database da installare).
+Requisito: **Node 22+**. In locale il database è un file SQLite (`server/biboost.db`), nessun database da installare.
+Per lavorare sul database online imposta `TURSO_DATABASE_URL` e `TURSO_AUTH_TOKEN` in `server/.env`.
 
 ```bash
 npm install
@@ -42,9 +43,17 @@ npm run dev:api                      # API su http://localhost:5181 (riavvio aut
 npm test                             # test del server
 ```
 
-Codice del server in `server/`: `index.js` (avvio, carica `server/.env`), `app.js` (Express), `routes/` (endpoint `/api/...`), `db.js` (schema SQLite), `engine.js` (motore referral), `customers.js` + `game.js` (area clienti), `billing.js` (Stripe), `mailer.js` (Resend), `content.js` (contenuti AI), `demo.js` (demo sandbox).
+Codice del server in `server/`: `index.js` (avvio, carica `server/.env`), `app.js` (Express), `db.js` (schema e accesso al DB, tutto `async`), `engine.js` (motore referral), `customers.js` + `game.js` (area clienti), `billing.js` (Stripe), `mailer.js` (Resend), `content.js` (contenuti AI), `demo.js` (demo sandbox).
 
 Cliente demo area clienti: `maria@demo.it` / `demo1234`.
+
+## Deploy su Vercel
+
+- `api/index.js` esporta l'app Express come funzione; `vercel.json` manda alla funzione ogni richiesta che non è un file di `web/dist` (regione `fra1`).
+- La pagina HTML viene spostata in `web/build-shell/` dopo la build (`scripts/shell.mjs`), così passa sempre dalla funzione (URL del sito nei meta, 404 veri).
+- Database: **Turso** collegato dal Marketplace di Vercel (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`). Al primo avvio la demo pubblica si crea da sola.
+- Cron giornaliero `/api/cron/daily` (03:00 circa, ora italiana): rigenera la demo pubblica e cancella le sandbox scadute; protetto da `CRON_SECRET`.
+- Variabili richieste su Vercel: `SESSION_SECRET`, `CRON_SECRET`, `ADMIN_PASSWORD`, `PUBLIC_URL` + quelle di Turso.
 
 ## Variabili d'ambiente
 
@@ -52,4 +61,4 @@ Tutte elencate e commentate in [`server/.env.example`](server/.env.example). In 
 
 ## Prossimi passi
 
-Pagamenti reali (Stripe), invio SMS/email dei link, PostgreSQL gestito, deploy, pannello admin per le richieste demo.
+Pagamenti reali (Stripe), invio SMS/email dei link, dominio personalizzato su Vercel.
