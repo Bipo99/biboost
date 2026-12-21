@@ -32,18 +32,20 @@ const COUNTS = `
     (SELECT COUNT(*) FROM leads l WHERE l.ambassador_id = a.id AND l.status = 'converted' AND l.converted_at >= ?1) AS conversions
   FROM ambassadors a`;
 
-export function gameFor(db, ambassadorId, now = new Date()) {
-  const amb = db.prepare('SELECT id, business_id FROM ambassadors WHERE id = ?').get(ambassadorId);
+export async function gameFor(db, ambassadorId, now = new Date()) {
+  const amb = await db.prepare('SELECT id, business_id FROM ambassadors WHERE id = ?').get(ambassadorId);
   if (!amb) throw new HttpError(404, 'Profilo non trovato');
-  const campaign = db.prepare('SELECT leaderboard_on, monthly_prize FROM campaigns WHERE business_id = ? AND active = 1 ORDER BY id LIMIT 1').get(amb.business_id) || {};
+  const campaign = (await db.prepare('SELECT leaderboard_on, monthly_prize FROM campaigns WHERE business_id = ? AND active = 1 ORDER BY id LIMIT 1').get(amb.business_id)) || {};
   const since = monthStart(now);
-  const total = db.prepare(`${COUNTS} WHERE a.id = ?2`).get('', amb.id);
-  const month = db.prepare(`${COUNTS} WHERE a.id = ?2`).get(since, amb.id);
+  const [total, month] = await Promise.all([
+    db.prepare(`${COUNTS} WHERE a.id = ?2`).get('', amb.id),
+    db.prepare(`${COUNTS} WHERE a.id = ?2`).get(since, amb.id),
+  ]);
 
   let leaderboard = null;
   let rank = null;
   if (campaign.leaderboard_on !== 0) {
-    const rows = db.prepare(`${COUNTS} WHERE a.business_id = ?2`).all(since, amb.business_id)
+    const rows = (await db.prepare(`${COUNTS} WHERE a.business_id = ?2`).all(since, amb.business_id))
       .map((r) => ({ id: r.id, name: r.name, points: score(r, CLICK_CAP_MONTH) }))
       .filter((r) => r.points > 0)
       .sort((a, b) => b.points - a.points || a.id - b.id);

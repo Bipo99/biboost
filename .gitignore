@@ -6,3 +6,5 @@ dist
 .superpowers/
 .impeccable/
 .claude/
+web/build-shell
+.vercel

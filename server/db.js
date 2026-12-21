@@ -1,4 +1,8 @@
-import { DatabaseSync } from 'node:sqlite';
+import os from 'node:os';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { createClient } from '@libsql/client';
 
 // Schema scritto in SQL portabile verso PostgreSQL (INTEGER PK -> BIGSERIAL, TEXT date ISO).
 const SCHEMA = `
@@ -107,28 +111,101 @@ const MIGRATIONS = {
   },
 };
 
-export function openDb(path = ':memory:') {
-  const db = new DatabaseSync(path);
-  db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 3000;');
-  db.exec(SCHEMA);
-  for (const [table, cols] of Object.entries(MIGRATIONS)) {
-    const have = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
-    for (const [col, def] of Object.entries(cols)) if (!have.has(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+// ── Accesso al DB: libSQL (Turso in produzione, file SQLite in locale e nei test) ──
+// Stessa forma di prima, ma asincrona: `await db.prepare(sql).get(...args)`.
+
+const plain = (rs, row) => Object.fromEntries(rs.columns.map((c, i) => [c, row[i]]));
+const norm = (args) => args.map((v) => (v === undefined ? null : v));
+
+function wrap(exec) {
+  const run = async (sql, args) => exec({ sql, args: norm(args) });
+  return {
+    prepare: (sql) => ({
+      get: async (...args) => { const rs = await run(sql, args); return rs.rows[0] ? plain(rs, rs.rows[0]) : undefined; },
+      all: async (...args) => { const rs = await run(sql, args); return rs.rows.map((r) => plain(rs, r)); },
+      run: async (...args) => { const rs = await run(sql, args); return { lastInsertRowid: Number(rs.lastInsertRowid ?? 0), changes: rs.rowsAffected }; },
+    }),
+  };
+}
+
+/** URL del DB: TURSO_DATABASE_URL (produzione) · DB_PATH / percorso file (locale) · ':memory:' = file temporaneo (test). */
+function resolveUrl(target) {
+  if (target === ':memory:') {
+    // file temporaneo e non ':memory:': con libSQL ogni transazione apre una connessione nuova (e un DB in memoria vuoto)
+    const file = path.join(os.tmpdir(), `biboost-test-${crypto.randomBytes(6).toString('hex')}.db`);
+    process.once('exit', () => { for (const f of [file, `${file}-wal`, `${file}-shm`]) try { fs.rmSync(f, { force: true }); } catch {} });
+    return `file:${file}`;
   }
-  db.exec('CREATE INDEX IF NOT EXISTS idx_biz_demo ON businesses(demo_kind, created_at)');
-  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_amb_customer ON ambassadors(business_id, customer_id) WHERE customer_id IS NOT NULL');
+  if (/^(libsql|https?|wss?|file):/.test(target)) return target;
+  return `file:${path.resolve(target)}`;
+}
+
+export function dbUrlFromEnv(fallbackFile) {
+  return process.env.TURSO_DATABASE_URL || process.env.DATABASE_URL || process.env.DB_PATH || fallbackFile;
+}
+
+/** Apre il DB e applica schema + migrazioni (idempotente). */
+export async function openDb(target = ':memory:', { authToken = process.env.TURSO_AUTH_TOKEN } = {}) {
+  const url = resolveUrl(target);
+  const client = createClient({ url, authToken: url.startsWith('file:') ? undefined : authToken });
+  const db = { ...wrap((stmt) => client.execute(stmt)), client, url, isTx: false };
+  db.exec = (sql) => client.executeMultiple(sql);
+  // Più istruzioni in un'unica richiesta e in un'unica transazione (fondamentale con il DB remoto)
+  db.batch = async (stmts) => (await client.batch(stmts.map(([sql, ...args]) => ({ sql, args: norm(args) })), 'write'));
+  db.close = () => client.close();
+
+  if (url.startsWith('file:')) await client.execute('PRAGMA journal_mode = WAL').catch(() => {});
+  await client.executeMultiple(SCHEMA);
+  const tables = Object.keys(MIGRATIONS);
+  const infos = await client.batch(tables.map((t) => `PRAGMA table_info(${t})`), 'read');
+  const alters = [];
+  tables.forEach((table, i) => {
+    const have = new Set(infos[i].rows.map((r) => r.name));
+    for (const [col, def] of Object.entries(MIGRATIONS[table])) if (!have.has(col)) alters.push(`ALTER TABLE ${table} ADD COLUMN ${col} ${def}`);
+  });
+  await client.batch([
+    ...alters,
+    'CREATE INDEX IF NOT EXISTS idx_biz_demo ON businesses(demo_kind, created_at)',
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_amb_customer ON ambassadors(business_id, customer_id) WHERE customer_id IS NOT NULL',
+    'CREATE INDEX IF NOT EXISTS idx_amb_biz ON ambassadors(business_id)',
+  ], 'write');
   return db;
 }
 
-/** Esegue fn dentro una transazione (rollback su errore). */
-export function tx(db, fn) {
-  db.exec('BEGIN');
+/**
+ * Esegue fn dentro una transazione (rollback su errore). fn riceve un db legato alla transazione:
+ * chiamalo `db` nel callback, così ogni query interna passa dalla transazione. Le transazioni annidate riusano quella esterna.
+ */
+export async function tx(db, fn) {
+  if (db.isTx) return fn(db);
+  const t = await db.client.transaction('write');
+  const tdb = { ...wrap((stmt) => t.execute(stmt)), client: db.client, url: db.url, isTx: true };
+  tdb.batch = async (stmts) => t.batch(stmts.map(([sql, ...args]) => ({ sql, args: norm(args) })));
   try {
-    const out = fn();
-    db.exec('COMMIT');
+    const out = await fn(tdb);
+    await t.commit();
     return out;
   } catch (e) {
-    db.exec('ROLLBACK');
+    await t.rollback().catch(() => {});
     throw e;
+  } finally {
+    t.close();
   }
+}
+
+/**
+ * Istruzioni per cancellare attività e tutti i loro dati, in ordine (niente affidamento su ON DELETE CASCADE,
+ * che dipende dal PRAGMA foreign_keys della connessione). `where` filtra la tabella businesses.
+ */
+export function deleteBusinessesStmts(where, ...args) {
+  const ids = `SELECT id FROM businesses WHERE ${where}`;
+  const amb = `SELECT id FROM ambassadors WHERE business_id IN (${ids})`;
+  return [
+    [`DELETE FROM wallet_tx WHERE business_id IN (${ids}) OR ambassador_id IN (${amb})`, ...args, ...args],
+    [`DELETE FROM clicks WHERE ambassador_id IN (${amb})`, ...args],
+    [`DELETE FROM leads WHERE ambassador_id IN (${amb})`, ...args],
+    [`DELETE FROM ambassadors WHERE business_id IN (${ids})`, ...args],
+    [`DELETE FROM campaigns WHERE business_id IN (${ids})`, ...args],
+    [`DELETE FROM businesses WHERE ${where}`, ...args],
+  ];
 }

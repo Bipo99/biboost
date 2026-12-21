@@ -78,10 +78,11 @@ export function requireCustomer(db) {
   const stmt = db.prepare('SELECT id, name, email, created_at FROM customers WHERE id = ?');
   return (req, res, next) => {
     const id = readSession(parseCookies(req.headers.cookie)[CUSTOMER_COOKIE], 'c');
-    const customer = id ? stmt.get(id) : null;
-    if (!customer) return res.status(401).json({ error: 'Accesso richiesto' });
-    req.customer = customer;
-    next();
+    Promise.resolve(id ? stmt.get(id) : null).then((customer) => {
+      if (!customer) return res.status(401).json({ error: 'Accesso richiesto' });
+      req.customer = customer;
+      next();
+    }, next);
   };
 }
 
@@ -89,10 +90,11 @@ export function requireBusiness(db) {
   const stmt = db.prepare('SELECT id, name, slug, email, plan, sector, created_at, demo_kind, subscription_status FROM businesses WHERE id = ?');
   return (req, res, next) => {
     const id = readSession(parseCookies(req.headers.cookie)[COOKIE]);
-    const business = id ? stmt.get(id) : null;
-    if (!business) return res.status(401).json({ error: 'Accesso richiesto' });
-    req.business = business;
-    next();
+    Promise.resolve(id ? stmt.get(id) : null).then((business) => {
+      if (!business) return res.status(401).json({ error: 'Accesso richiesto' });
+      req.business = business;
+      next();
+    }, next);
   };
 }
 

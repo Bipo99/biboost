@@ -6,7 +6,7 @@ import * as E from '../engine.js';
 import * as C from '../customers.js';
 
 async function boot() {
-  const db = openDb(':memory:');
+  const db = await openDb(':memory:');
   const app = createApp({ db, limits: false });
   const server = app.listen(0);
   await new Promise((r) => server.once('listening', r));
@@ -20,7 +20,7 @@ async function boot() {
     const json = await res.json().catch(() => null);
     return { status: res.status, json, cookie: res.headers.get('set-cookie')?.split(';')[0] };
   };
-  const biz = E.registerBusiness(db, { name: 'Beauty Star', email: 'owner@test.it', password: 'password123' });
+  const biz = await E.registerBusiness(db, { name: 'Beauty Star', email: 'owner@test.it', password: 'password123' });
   return { db, call, biz, close: () => server.close() };
 }
 
@@ -54,7 +54,7 @@ test('cliente: password corta → 400', async () => {
 
 test('cliente: registrazione con token collega l’ambassador; un secondo account non può riprenderlo', async () => {
   const { db, call, biz, close } = await boot();
-  const amb = E.createAmbassador(db, biz.id, { name: 'Giulia Verdi' });
+  const amb = await E.createAmbassador(db, biz.id, { name: 'Giulia Verdi' });
   const r = await call('POST', '/cliente/register', { ...REG, token: amb.token });
   assert.equal(r.status, 201);
   const me = await call('GET', '/cliente/me', null, r.cookie);
@@ -62,13 +62,13 @@ test('cliente: registrazione con token collega l’ambassador; un secondo accoun
   assert.equal(me.json.businesses[0].slug, biz.slug);
   const r2 = await call('POST', '/cliente/register', { name: 'Ladro', email: 'ladro@test.it', password: 'segreta123', token: amb.token });
   assert.equal(r2.status, 409);
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM customers').get().n, 1, 'nessun account creato a metà');
+  assert.equal((await db.prepare('SELECT COUNT(*) n FROM customers').get()).n, 1, 'nessun account creato a metà');
   close();
 });
 
 test('cliente: non si collega mai per email uguale', async () => {
   const { db, call, biz, close } = await boot();
-  E.createAmbassador(db, biz.id, { name: 'Giulia Verdi', email: 'giulia@test.it' });
+  await E.createAmbassador(db, biz.id, { name: 'Giulia Verdi', email: 'giulia@test.it' });
   const r = await call('POST', '/cliente/register', REG);
   const me = await call('GET', '/cliente/me', null, r.cookie);
   assert.deepEqual(me.json.businesses, []);
@@ -82,7 +82,7 @@ test('cliente: join è idempotente e crea un solo ambassador', async () => {
   assert.equal(j1.status, 200);
   const j2 = await call('POST', '/cliente/join', { slug: biz.slug }, r.cookie);
   assert.equal(j2.status, 200);
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM ambassadors WHERE business_id = ?').get(biz.id).n, 1);
+  assert.equal((await db.prepare('SELECT COUNT(*) n FROM ambassadors WHERE business_id = ?').get(biz.id)).n, 1);
   assert.equal((await call('POST', '/cliente/join', { slug: 'non-esiste' }, r.cookie)).status, 404);
   close();
 });
@@ -97,7 +97,7 @@ test('cliente: register con join crea subito l’ambassador', async () => {
 
 test('cliente: claim di un token già di un altro → 409', async () => {
   const { db, call, biz, close } = await boot();
-  const amb = E.createAmbassador(db, biz.id, { name: 'Giulia' });
+  const amb = await E.createAmbassador(db, biz.id, { name: 'Giulia' });
   const a = await call('POST', '/cliente/register', { ...REG, token: amb.token });
   const b = await call('POST', '/cliente/register', { name: 'B', email: 'b@test.it', password: 'segreta123' });
   assert.equal((await call('POST', '/cliente/claim', { token: amb.token }, b.cookie)).status, 409);
@@ -131,7 +131,7 @@ test('cliente: password dimenticata senza enumerazione, reset monouso', async ()
   const some = await call('POST', '/cliente/forgot', { email: REG.email });
   assert.equal(none.status, 200);
   assert.deepEqual(none.json, some.json);
-  const { token } = C.startReset(db, REG.email);
+  const { token } = await C.startReset(db, REG.email);
   assert.equal((await call('POST', '/cliente/reset', { t: token, password: 'nuovapass1' })).status, 200);
   assert.equal((await call('POST', '/cliente/reset', { t: token, password: 'altrapass1' })).status, 400);
   assert.equal((await call('POST', '/cliente/login', { email: REG.email, password: 'nuovapass1' })).status, 200);
@@ -141,9 +141,9 @@ test('cliente: password dimenticata senza enumerazione, reset monouso', async ()
 test('titolare: link di reset solo per ambassador con account', async () => {
   const { db, call, biz, close } = await boot();
   const owner = await call('POST', '/auth/login', { email: 'owner@test.it', password: 'password123' });
-  const plain = E.createAmbassador(db, biz.id, { name: 'Senza account' });
+  const plain = await E.createAmbassador(db, biz.id, { name: 'Senza account' });
   assert.equal((await call('POST', `/ambassadors/${plain.id}/reset-link`, {}, owner.cookie)).status, 404);
-  const amb = E.createAmbassador(db, biz.id, { name: 'Giulia' });
+  const amb = await E.createAmbassador(db, biz.id, { name: 'Giulia' });
   await call('POST', '/cliente/register', { ...REG, token: amb.token });
   const r = await call('POST', `/ambassadors/${amb.id}/reset-link`, {}, owner.cookie);
   assert.equal(r.status, 200);
@@ -163,10 +163,10 @@ test('pubblico: GET /join/:slug mostra nome PMI e offerta', async () => {
 
 test('titolare: elenco ambassador indica chi ha l’accesso', async () => {
   const { db, call, biz, close } = await boot();
-  const amb = E.createAmbassador(db, biz.id, { name: 'Giulia' });
-  E.createAmbassador(db, biz.id, { name: 'Senza' });
+  const amb = await E.createAmbassador(db, biz.id, { name: 'Giulia' });
+  await E.createAmbassador(db, biz.id, { name: 'Senza' });
   await call('POST', '/cliente/register', { ...REG, token: amb.token });
-  const list = E.listAmbassadors(db, biz.id);
+  const list = await E.listAmbassadors(db, biz.id);
   assert.deepEqual(list.map((a) => [a.name, a.has_account]).sort(), [['Giulia', 1], ['Senza', 0]]);
   close();
 });

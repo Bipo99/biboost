@@ -1,4 +1,4 @@
-# Biboost: un solo servizio Node che serve API + sito (web/dist). SQLite su volume persistente (DB_PATH).
+# Biboost: un solo servizio Node che serve API + sito (web/dist). DB: file SQLite su volume (DB_PATH) oppure Turso (TURSO_DATABASE_URL + TURSO_AUTH_TOKEN).
 FROM node:24-slim
 WORKDIR /app
 
@@ -12,4 +12,4 @@ RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 
 ENV NODE_ENV=production
 EXPOSE 8080
-CMD ["node", "--disable-warning=ExperimentalWarning", "server/index.js"]
+CMD ["node", "server/index.js"]

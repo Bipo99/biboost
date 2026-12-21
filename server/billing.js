@@ -74,12 +74,12 @@ export function verifyWebhook(rawBody, header, secret = process.env.STRIPE_WEBHO
 }
 
 /** Applica al DB lo stato di una sessione di checkout pagata */
-export function applyPaidCheckout(db, session) {
+export async function applyPaidCheckout(db, session) {
   const id = Number(session.metadata?.business_id || session.client_reference_id);
   const plan = session.metadata?.plan;
   if (!id || !PLANS[plan]) return null;
   if (session.payment_status !== 'paid' && session.status !== 'complete') return null;
-  db.prepare("UPDATE businesses SET plan = ?, subscription_status = 'active', stripe_customer_id = ?, stripe_subscription_id = ? WHERE id = ?")
+  await db.prepare("UPDATE businesses SET plan = ?, subscription_status = 'active', stripe_customer_id = ?, stripe_subscription_id = ? WHERE id = ?")
     .run(plan, session.customer || null, session.subscription || null, id);
   return { id, plan };
 }

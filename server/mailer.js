@@ -1,3 +1,4 @@
+import { waitUntil } from '@vercel/functions';
 // Email transazionali via Resend (https://resend.com). Senza RESEND_API_KEY le email vengono solo
 // scritte nel log: il sito funziona lo stesso. L'invio non blocca mai la risposta HTTP.
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -23,7 +24,8 @@ export async function sendMail({ to, subject, html, replyTo }) {
 
 /** Invio "spara e dimentica": logga l'errore ma non interrompe la richiesta */
 export function sendLater(msg) {
-  sendMail(msg).catch((e) => console.error('[mail] invio fallito', e.message));
+  // Su Vercel la funzione può essere congelata appena parte la risposta: waitUntil la tiene viva finché l'email è partita
+  waitUntil(sendMail(msg).catch((e) => console.error('[mail] invio fallito', e.message)));
 }
 
 // ── Layout comune: neve, navy, pompelmo ─────────────────────────────

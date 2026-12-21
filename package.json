@@ -12,10 +12,13 @@
     "dev:web": "npm run dev --workspace @biboost/web",
     "seed": "npm run seed --workspace @biboost/server",
     "test": "npm test --workspace @biboost/server",
-    "build": "npm run build --workspace @biboost/web",
+    "build": "npm run build --workspace @biboost/web && node scripts/shell.mjs",
     "start": "npm start --workspace @biboost/server"
   },
   "allowScripts": {
     "esbuild@0.21.5": true
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

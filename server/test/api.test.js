@@ -5,7 +5,7 @@ import { openDb } from '../db.js';
 import * as E from '../engine.js';
 
 async function boot() {
-  const db = openDb(':memory:');
+  const db = await openDb(':memory:');
   const app = createApp({ db, limits: false });
   const server = app.listen(0);
   await new Promise((r) => server.once('listening', r));
@@ -95,13 +95,13 @@ test('isolation and invalid links', async () => {
   close();
 });
 
-test('levels and dedup window expire', () => {
-  const db = openDb(':memory:');
-  const biz = E.registerBusiness(db, { name: 'T', email: 't@t.it', password: 'password123' });
-  const amb = E.createAmbassador(db, biz.id, { name: 'Anna' });
-  const link = E.resolveLink(db, biz.slug, amb.code);
+test('levels and dedup window expire', async () => {
+  const db = await openDb(':memory:');
+  const biz = await E.registerBusiness(db, { name: 'T', email: 't@t.it', password: 'password123' });
+  const amb = await E.createAmbassador(db, biz.id, { name: 'Anna' });
+  const link = await E.resolveLink(db, biz.slug, amb.code);
   const t0 = new Date('2026-01-01T10:00:00Z');
-  assert.equal(E.recordClick(db, link, { ipHash: 'h', now: t0 }), true);
-  assert.equal(E.recordClick(db, link, { ipHash: 'h', now: new Date(t0.getTime() + 29 * 60e3) }), false);
-  assert.equal(E.recordClick(db, link, { ipHash: 'h', now: new Date(t0.getTime() + 31 * 60e3) }), true);
+  assert.equal(await E.recordClick(db, link, { ipHash: 'h', now: t0 }), true);
+  assert.equal(await E.recordClick(db, link, { ipHash: 'h', now: new Date(t0.getTime() + 29 * 60e3) }), false);
+  assert.equal(await E.recordClick(db, link, { ipHash: 'h', now: new Date(t0.getTime() + 31 * 60e3) }), true);
 });

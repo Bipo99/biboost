@@ -13,7 +13,7 @@ delete process.env.RESEND_API_KEY;
 delete process.env.STRIPE_SECRET_KEY;
 
 async function boot() {
-  const db = openDb(':memory:');
+  const db = await openDb(':memory:');
   const app = createApp({ db, limits: false });
   const server = app.listen(0);
   await new Promise((r) => server.once('listening', r));
@@ -32,26 +32,26 @@ async function boot() {
   return { db, call, close: () => server.close() };
 }
 
-test('demo pubblica: seed del caso studio, idempotente, reset', () => {
-  const db = openDb(':memory:');
-  const biz = ensurePublicDemo(db);
+test('demo pubblica: seed del caso studio, idempotente, reset', async () => {
+  const db = await openDb(':memory:');
+  const biz = await ensurePublicDemo(db);
   assert.ok(biz);
-  assert.equal(ensurePublicDemo(db), null, 'non la ricrea se esiste');
-  const st = E.stats(db, biz.id);
+  assert.equal(await ensurePublicDemo(db), null, 'non la ricrea se esiste');
+  const st = await E.stats(db, biz.id);
   assert.equal(st.ambassadors, 100);
   assert.equal(st.clicks, 300);
   assert.equal(st.conversions, 25);
-  assert.ok(E.resolveLink(db, 'bsc', 'mariarossi78'));
-  assert.ok(E.ambassadorPortal(db, 'demo-maria'));
-  const again = resetPublicDemo(db);
+  assert.ok(await E.resolveLink(db, 'bsc', 'mariarossi78'));
+  assert.ok(await E.ambassadorPortal(db, 'demo-maria'));
+  const again = await resetPublicDemo(db);
   assert.notEqual(again.id, biz.id);
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM businesses').get().n, 1, 'la vecchia è cancellata a cascata');
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM ambassadors').get().n, 100);
+  assert.equal((await db.prepare('SELECT COUNT(*) n FROM businesses').get()).n, 1, 'la vecchia è cancellata a cascata');
+  assert.equal((await db.prepare('SELECT COUNT(*) n FROM ambassadors').get()).n, 100);
 });
 
 test('sandbox: copia privata, isolata, scade', async () => {
   const { db, call, close } = await boot();
-  ensurePublicDemo(db);
+  await ensurePublicDemo(db);
   const a = await call('POST', '/demo/start', {});
   const b = await call('POST', '/demo/start', {});
   assert.equal(a.status, 201);
@@ -69,18 +69,18 @@ test('sandbox: copia privata, isolata, scade', async () => {
   // non ci si può registrare col dominio delle sandbox
   assert.equal((await call('POST', '/auth/register', { name: 'X', email: 'x@sandbox.biboost.it', password: 'password123' })).status, 400);
   // scadenza
-  db.prepare("UPDATE businesses SET created_at = '2020-01-01T00:00:00.000Z' WHERE demo_kind = 2").run();
-  assert.equal(purgeSandboxes(db), 2);
+  await db.prepare("UPDATE businesses SET created_at = '2020-01-01T00:00:00.000Z' WHERE demo_kind = 2").run();
+  assert.equal(await purgeSandboxes(db), 2);
   assert.equal((await call('GET', '/auth/me', null, a.cookie)).status, 401);
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM businesses WHERE demo_kind = 1').get().n, 1, 'la pubblica resta');
+  assert.equal((await db.prepare('SELECT COUNT(*) n FROM businesses WHERE demo_kind = 1').get()).n, 1, 'la pubblica resta');
   close();
 });
 
-test('slug riservati alla demo', () => {
-  const db = openDb(':memory:');
-  assert.equal(E.registerBusiness(db, { name: 'BSC', email: 'a@a.it', password: 'password123' }).slug, 'pmi-bsc');
-  assert.equal(E.registerBusiness(db, { name: 'Demo 123', email: 'b@b.it', password: 'password123' }).slug, 'pmi-demo-123');
-  const s = createSandbox(db);
+test('slug riservati alla demo', async () => {
+  const db = await openDb(':memory:');
+  assert.equal((await E.registerBusiness(db, { name: 'BSC', email: 'a@a.it', password: 'password123' })).slug, 'pmi-bsc');
+  assert.equal((await E.registerBusiness(db, { name: 'Demo 123', email: 'b@b.it', password: 'password123' })).slug, 'pmi-demo-123');
+  const s = await createSandbox(db);
   assert.match(s.slug, /^demo-[0-9a-f]{10}$/);
 });
 
@@ -121,23 +121,23 @@ test('billing: senza Stripe risponde 503, webhook firmato attiva il piano', asyn
   const sig = crypto.createHmac('sha256', 'whsec_test').update(`${t}.${body}`).digest('hex');
   assert.equal((await call('POST', '/api/stripe/webhook', body, null, { 'stripe-signature': `t=${t},v1=deadbeef` })).status, 400);
   assert.equal((await call('POST', '/api/stripe/webhook', body, null, { 'stripe-signature': `t=${t},v1=${sig}` })).status, 200);
-  const row = db.prepare('SELECT plan, subscription_status, stripe_customer_id FROM businesses WHERE id = ?').get(json.business.id);
+  const row = await db.prepare('SELECT plan, subscription_status, stripe_customer_id FROM businesses WHERE id = ?').get(json.business.id);
   assert.deepEqual({ ...row }, { plan: 'starter', subscription_status: 'active', stripe_customer_id: 'cus_1' });
   // cancellazione
   const del = JSON.stringify({ type: 'customer.subscription.deleted', data: { object: { id: 'sub_1' } } });
   const sig2 = crypto.createHmac('sha256', 'whsec_test').update(`${t}.${del}`).digest('hex');
   await call('POST', '/api/stripe/webhook', del, null, { 'stripe-signature': `t=${t},v1=${sig2}` });
-  assert.equal(db.prepare('SELECT subscription_status s FROM businesses WHERE id = ?').get(json.business.id).s, 'canceled');
+  assert.equal((await db.prepare('SELECT subscription_status s FROM businesses WHERE id = ?').get(json.business.id)).s, 'canceled');
   close();
 });
 
-test('billing: firma scaduta e sessione non pagata', () => {
-  const db = openDb(':memory:');
+test('billing: firma scaduta e sessione non pagata', async () => {
+  const db = await openDb(':memory:');
   const old = Math.floor(Date.now() / 1000) - 3600;
   const sig = crypto.createHmac('sha256', 'whsec_test').update(`${old}.{}`).digest('hex');
-  assert.throws(() => verifyWebhook('{}', `t=${old},v1=${sig}`), /scaduta/);
-  const biz = E.registerBusiness(db, { name: 'T', email: 't@t.it', password: 'password123' });
-  assert.equal(applyPaidCheckout(db, { metadata: { business_id: biz.id, plan: 'starter' }, payment_status: 'unpaid', status: 'open' }), null);
+  await assert.rejects(async () => verifyWebhook('{}', `t=${old},v1=${sig}`), /scaduta/);
+  const biz = await E.registerBusiness(db, { name: 'T', email: 't@t.it', password: 'password123' });
+  assert.equal(await applyPaidCheckout(db, { metadata: { business_id: biz.id, plan: 'starter' }, payment_status: 'unpaid', status: 'open' }), null);
 });
 
 async function signup(call) {
@@ -148,8 +148,8 @@ async function signup(call) {
 
 test('demo pubblica: cliente demo Maria con classifica viva, reset ripetibile', async () => {
   const { db, call, close } = await boot();
-  resetPublicDemo(db);
-  resetPublicDemo(db);
+  await resetPublicDemo(db);
+  await resetPublicDemo(db);
   const login = await call('POST', '/cliente/login', { email: 'maria@demo.it', password: 'demo1234' });
   assert.equal(login.status, 200);
   const me = await call('GET', '/cliente/me', null, login.cookie);
