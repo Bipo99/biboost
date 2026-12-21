@@ -8,3 +8,6 @@ dist
 .claude/
 web/build-shell
 .vercel
+
+.vercel
+.env*
