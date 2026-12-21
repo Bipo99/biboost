@@ -45,7 +45,7 @@ export function Overview() {
       </Head>
       <section className="kpi-row">
         <div className="kpi"><span className="mono">Nuovi clienti</span><strong><CountUp value={s.conversions} /></strong><small>{(s.conversion_rate * 100).toFixed(1)}% dei click</small><KpiSpark series={s.series} k="conversions" kind="bar" color="#f25c4f" /></div>
-        <div className="kpi kpi--warm"><span className="mono">CAC reale</span><strong><CountUp value={s.cac_cents} format={euro} /></strong><small>vs ~€100 pubblicità</small></div>
+        <div className="kpi kpi--warm"><span className="mono">CAC reale</span><strong><CountUp value={s.cac_cents} format={euro} /></strong><small>premio + sconto · vs ~€100 pubblicità</small></div>
         <div className="kpi"><span className="mono">Click sui link</span><strong><CountUp value={s.clicks} /></strong><small>{s.leads} prenotazioni</small><KpiSpark series={s.series} k="clicks" /></div>
         <div className="kpi"><span className="mono">Incasso da passaparola</span><strong><CountUp value={s.revenue_cents} format={euro} /></strong><small>primi trattamenti pagati</small></div>
       </section>

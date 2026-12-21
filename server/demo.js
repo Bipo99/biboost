@@ -34,13 +34,14 @@ export async function seedBeautyStar(db, { kind, slug, email, password, mariaTok
 
   const name = 'Beauty Star Center';
   const REWARD = 2000;
+  const DISCOUNT = 15;
   const BIZ = '(SELECT id FROM businesses WHERE slug = ?)';
   const AMB = 'SELECT a.id, c.id FROM ambassadors a JOIN campaigns c ON c.business_id = a.business_id AND c.active = 1 WHERE a.token = ?';
   const st = [...pre];
   st.push(['INSERT INTO businesses (name, slug, email, password_hash, sector, plan, demo_kind) VALUES (?,?,?,?,?,?,?)',
     name, slug, email, hashPassword(password), 'Centro estetico', 'allinone', kind]);
   st.push([`INSERT INTO campaigns (business_id, name, reward_cents, discount_pct, headline, monthly_prize) VALUES (${BIZ},?,?,?,?,?)`,
-    slug, 'Passaparola', REWARD, 15, 'Un’amica ti ha regalato il 15% sul primo trattamento', 'Trattamento viso illuminante in omaggio']);
+    slug, 'Passaparola', REWARD, DISCOUNT, 'Un’amica ti ha regalato il 15% sul primo trattamento', 'Trattamento viso illuminante in omaggio']);
 
   const now = Date.now();
   const daysAgo = (d) => new Date(now - d * 86400e3 - rnd() * 86400e3 * 0.9);
@@ -81,8 +82,10 @@ export async function seedBeautyStar(db, { kind, slug, email, password, mariaTok
     service: pick(SERVICES), created: daysAgo(d),
   });
   const pushLead = (l, status, amount = null, convertedAt = null) => {
-    st.push([`INSERT INTO leads (ambassador_id, campaign_id, name, email, phone, service, status, amount_cents, created_at, converted_at) SELECT a.id, c.id, ?, NULL, ?, ?, ?, ?, ?, ? FROM ambassadors a JOIN campaigns c ON c.business_id = a.business_id AND c.active = 1 WHERE a.token = ?`,
-      l.name, l.phone, l.service, status, amount, iso(l.created), convertedAt && iso(convertedAt), l.a.token]);
+    // sconto come in convertLead: dal prezzo pagato (già scontato del 15%) al prezzo pieno
+    const discount = amount ? Math.round((amount * DISCOUNT) / (100 - DISCOUNT)) : null;
+    st.push([`INSERT INTO leads (ambassador_id, campaign_id, name, email, phone, service, status, amount_cents, discount_cents, created_at, converted_at) SELECT a.id, c.id, ?, NULL, ?, ?, ?, ?, ?, ?, ? FROM ambassadors a JOIN campaigns c ON c.business_id = a.business_id AND c.active = 1 WHERE a.token = ?`,
+      l.name, l.phone, l.service, status, amount, discount, iso(l.created), convertedAt && iso(convertedAt), l.a.token]);
     if (status === 'converted') {
       st.push([`INSERT INTO wallet_tx (ambassador_id, business_id, lead_id, amount_cents, note, created_at) SELECT l.ambassador_id, a.business_id, l.id, ?, ?, ? FROM leads l JOIN ambassadors a ON a.id = l.ambassador_id WHERE l.id = last_insert_rowid()`,
         REWARD, `Amico acquisito: ${l.name}`, iso(convertedAt)]);

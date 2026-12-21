@@ -66,7 +66,8 @@ test('referral: click dedup, lead, convert once, redeem limits', async () => {
   const s = (await call('GET', '/stats', null, cookie)).json;
   assert.equal(s.clicks, 1);
   assert.equal(s.conversions, 1);
-  assert.equal(s.cac_cents, 2000);
+  assert.equal(s.discounts_cents, 1412, '80 € pagati con il 15% → prezzo pieno 94,12 €, sconto 14,12 €');
+  assert.equal(s.cac_cents, 3412, 'CAC = premio 20 € + sconto 14,12 €');
 
   assert.equal((await call('POST', `/ambassadors/${amb.id}/redeem`, { amount_cents: 5000 }, cookie)).status, 400);
   const red = await call('POST', `/ambassadors/${amb.id}/redeem`, { amount_cents: 1500 }, cookie);
@@ -77,6 +78,44 @@ test('referral: click dedup, lead, convert once, redeem limits', async () => {
   assert.equal(portal.level.name, 'Bronzo');
   assert.equal(portal.badges.find((b) => b.id === 'first-conv').earned, true);
   assert.equal(portal.ambassador.token, undefined, 'token non esposto');
+  close();
+});
+
+test('CAC reale: premio + sconto concesso, fissato alla conferma', async () => {
+  const { call, close } = await boot();
+  const { cookie, json } = await signup(call);
+  const amb = (await call('POST', '/ambassadors', { name: 'Maria Rossi' }, cookie)).json;
+  const path = `/r/${json.business.slug}/${amb.code}`;
+  const book = async (name) => (await call('POST', `${path}/lead`, { name, phone: '3331112222' })).json.id;
+
+  // Trattamento da 60 € con il 15% di sconto: l'amica paga 51 €, l'impresa rinuncia a 9 €.
+  await call('POST', `/leads/${await book('Giulia')}/convert`, { amount_cents: 5100 }, cookie);
+  let s = (await call('GET', '/stats', null, cookie)).json;
+  assert.equal(s.discounts_cents, 900);
+  assert.equal(s.cac_cents, 2900, '20 € di premio + 9 € di sconto');
+
+  // Cambiare lo sconto dopo non riscrive il costo dei clienti già acquisiti.
+  assert.equal((await call('PUT', '/campaign', { reward_cents: 2000, discount_pct: 30 }, cookie)).status, 200);
+  s = (await call('GET', '/stats', null, cookie)).json;
+  assert.equal(s.cac_cents, 2900);
+
+  // Senza importo lo sconto non è noto: conta solo il premio. (2000 + 900 + 2000) / 2
+  await call('POST', `/leads/${await book('Anna')}/convert`, {}, cookie);
+  s = (await call('GET', '/stats', null, cookie)).json;
+  assert.equal(s.conversions, 2);
+  assert.equal(s.cac_cents, 2450);
+  close();
+});
+
+test('CAC reale: le conferme salvate prima della colonna sconto si ricavano dalla campagna', async () => {
+  const { db, call, close } = await boot();
+  const { cookie, json } = await signup(call);
+  const amb = (await call('POST', '/ambassadors', { name: 'Maria Rossi' }, cookie)).json;
+  const lead = (await call('POST', `/r/${json.business.slug}/${amb.code}/lead`, { name: 'Giulia', phone: '3331112222' })).json;
+  await call('POST', `/leads/${lead.id}/convert`, { amount_cents: 5100 }, cookie);
+  await db.prepare('UPDATE leads SET discount_cents = NULL WHERE id = ?').run(lead.id); // come un dato salvato con la versione precedente
+  const s = (await call('GET', '/stats', null, cookie)).json;
+  assert.equal(s.cac_cents, 2900);
   close();
 });
 

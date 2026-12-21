@@ -95,8 +95,12 @@ export async function convertLead(db, businessId, leadId, { amount_cents = null,
     const lead = await ownedLead(db, businessId, leadId);
     if (lead.status !== 'pending') throw new HttpError(409, 'Lead già gestito');
     const campaign = (await db.prepare('SELECT * FROM campaigns WHERE id = ?').get(lead.campaign_id)) || (await activeCampaign(db, businessId));
-    await db.prepare("UPDATE leads SET status = 'converted', amount_cents = ?, converted_at = ? WHERE id = ?")
-      .run(amount_cents, iso(now), lead.id);
+    // amount_cents è quanto ha pagato l'amico, già scontato: lo sconto si ricava dal prezzo pieno.
+    // Es. 51 € pagati con il 15% → prezzo pieno 60 €, sconto 9 €. Senza importo lo sconto resta ignoto (0).
+    const pct = campaign.discount_pct;
+    const discount_cents = amount_cents ? Math.round((amount_cents * pct) / (100 - pct)) : 0;
+    await db.prepare("UPDATE leads SET status = 'converted', amount_cents = ?, discount_cents = ?, converted_at = ? WHERE id = ?")
+      .run(amount_cents, discount_cents, iso(now), lead.id);
     await db.prepare('INSERT INTO wallet_tx (ambassador_id, business_id, lead_id, amount_cents, note, created_at) VALUES (?,?,?,?,?,?)')
       .run(lead.ambassador_id, businessId, lead.id, campaign.reward_cents, `Amico acquisito: ${lead.name}`, iso(now));
     return { lead_id: lead.id, credited_cents: campaign.reward_cents, balance_cents: await balance(db, lead.ambassador_id) };
@@ -154,7 +158,7 @@ export async function listLeads(db, businessId, status = null) {
 
 export async function stats(db, businessId, now = new Date()) {
   const one = (sql) => db.prepare(sql).get(businessId);
-  const [clicksR, leadsR, pendingR, conversionsR, creditsR, redeemedR, ambassadorsR, activeR, revenueR] = await Promise.all([
+  const [clicksR, leadsR, pendingR, conversionsR, creditsR, redeemedR, ambassadorsR, activeR, revenueR, discountsR] = await Promise.all([
     one('SELECT COUNT(*) n FROM clicks c JOIN ambassadors a ON a.id = c.ambassador_id WHERE a.business_id = ?'),
     one('SELECT COUNT(*) n FROM leads l JOIN ambassadors a ON a.id = l.ambassador_id WHERE a.business_id = ?'),
     one("SELECT COUNT(*) n FROM leads l JOIN ambassadors a ON a.id = l.ambassador_id WHERE a.business_id = ? AND l.status='pending'"),
@@ -164,6 +168,11 @@ export async function stats(db, businessId, now = new Date()) {
     one('SELECT COUNT(*) n FROM ambassadors WHERE business_id = ?'),
     one('SELECT COUNT(DISTINCT c.ambassador_id) n FROM clicks c JOIN ambassadors a ON a.id = c.ambassador_id WHERE a.business_id = ?'),
     one("SELECT COALESCE(SUM(amount_cents),0) n FROM leads l JOIN ambassadors a ON a.id = l.ambassador_id WHERE a.business_id = ? AND l.status='converted'"),
+    // Sconti concessi agli amici. Le conferme precedenti a questa colonna lo ricavano dalla loro campagna.
+    one(`SELECT COALESCE(SUM(COALESCE(l.discount_cents,
+        CASE WHEN l.amount_cents > 0 AND c.discount_pct < 100 THEN ROUND(l.amount_cents * c.discount_pct * 1.0 / (100 - c.discount_pct)) ELSE 0 END)), 0) n
+      FROM leads l JOIN ambassadors a ON a.id = l.ambassador_id LEFT JOIN campaigns c ON c.id = l.campaign_id
+      WHERE a.business_id = ? AND l.status='converted'`),
   ]);
   const clicks = clicksR.n;
   const leads = leadsR.n;
@@ -174,6 +183,7 @@ export async function stats(db, businessId, now = new Date()) {
   const ambassadors = ambassadorsR.n;
   const active = activeR.n;
   const revenue = revenueR.n;
+  const discounts = discountsR.n;
 
   // Serie ultimi 30 giorni
   const start = new Date(now);
@@ -194,8 +204,9 @@ export async function stats(db, businessId, now = new Date()) {
 
   return {
     clicks, leads, pending, conversions, ambassadors, active_ambassadors: active,
-    credits_cents: credits, redeemed_cents: redeemed, revenue_cents: revenue,
-    cac_cents: conversions ? Math.round(credits / conversions) : 0,
+    credits_cents: credits, redeemed_cents: redeemed, revenue_cents: revenue, discounts_cents: discounts,
+    // CAC reale = (premi agli ambassador + sconti agli amici) / clienti nuovi
+    cac_cents: conversions ? Math.round((credits + discounts) / conversions) : 0,
     conversion_rate: clicks ? conversions / clicks : 0,
     series: days,
     top: (await listAmbassadors(db, businessId)).slice(0, 5),
