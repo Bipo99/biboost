@@ -49,7 +49,7 @@ Cliente demo area clienti: `maria@demo.it` / `demo1234`.
 
 ## Deploy su Vercel
 
-- `api/index.js` esporta l'app Express come funzione; `vercel.json` manda alla funzione ogni richiesta che non è un file di `web/dist` (regione `fra1`).
+- `api/index.js` esporta l'app Express come funzione; `vercel.json` manda alla funzione ogni richiesta che non è un file di `web/dist` (regione `dub1`, Dublino, come il database Turso).
 - La pagina HTML viene spostata in `web/build-shell/` dopo la build (`scripts/shell.mjs`), così passa sempre dalla funzione (URL del sito nei meta, 404 veri).
 - Database: **Turso** collegato dal Marketplace di Vercel (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`). Al primo avvio la demo pubblica si crea da sola.
 - Cron giornaliero `/api/cron/daily` (03:00 circa, ora italiana): rigenera la demo pubblica e cancella le sandbox scadute; protetto da `CRON_SECRET`.
